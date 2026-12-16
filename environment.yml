@@ -1,0 +1,18 @@
+# Conda environment for statistical analysis, publication figures, and CPU tests.
+# To reproduce the full GPU simulation environment, also install requirements.txt.
+name: energy-cooperation
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10.13
+  - pip
+  - git
+  - numpy=1.26.2
+  - pandas=2.1.3
+  - scipy=1.11.4
+  - statsmodels>=0.14.0
+  - matplotlib>=3.8.0
+  - pillow=10.1.0
+  - scikit-learn=1.3.2
+  - pyyaml=6.0.1
+  - pytest

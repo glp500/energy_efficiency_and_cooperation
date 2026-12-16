@@ -1,0 +1,29 @@
+{
+  "acl_geometry_in": {
+    "textwidth": 6.2992,
+    "columnwidth": 3.0315
+  },
+  "font": "Liberation Serif (TrueType, Type 42) + STIX math",
+  "png_dpi": 600,
+  "source_csv_sha256": "c85bd12f41ed5bb0541ef646a110704246b7aa339411a09740ab4dc760f464e9",
+  "outputs": {
+    "fig_v2_app_paired_rq2.pdf": "cb44d1610a8eb8ade3f3b4facbb39439d1e7fee9f006ecba7d950c5eb0befc92",
+    "fig_v2_app_paired_rq2.png": "0df1af0c5870971e226dd1af9fac4c2d2dd2f99b2e2da86e6f47be617a11870b",
+    "fig_v2_app_rq1_by_model.pdf": "8cab28a3b1e814ee76a46a9ff75e0947b0f05a0efa0d4ea62ee87f742e5cb137",
+    "fig_v2_app_rq1_by_model.png": "04989b22a24011a795c6a6d723b4a4139e353405e31792bccae2a1768d45c496",
+    "fig_v2_energy_outcomes.pdf": "aa11ce412518456fcc9b24f74c933d098a4d0e452cb76e9a793ba89bc5b0c362",
+    "fig_v2_energy_outcomes.png": "e372efbe574cd3302c764d3e1c96674326a904c18607b2f21ec9343589753f1f",
+    "fig_v2_games.pdf": "511862568d3568fb9ceefa666c583e2748dd8159058a134982030a07cf1fb06a",
+    "fig_v2_games.png": "f38523038074dc96a8848d03abb73b61c28b38e0dd797554e49be9b623632431",
+    "fig_v2_intro_problem.pdf": "dd0302d0b4118a3abdf47a77857475dac41e8e3e850ade14b65e57abd86a35fc",
+    "fig_v2_intro_problem.png": "89bd85174a4ccb0a4a62ea85b3016826aeae614f12f82d6eacf596af3419c0ad",
+    "fig_v2_isoenergy.pdf": "22b6b1cc8e0dfb88dfaec6b71879b21c597f81298832a51f48a6be96eb0e48d8",
+    "fig_v2_isoenergy.png": "b0bf8af4dde2407fb930a00cb30ce3379c6d3c6dd78562019328b1dbedc0e3ca",
+    "fig_v2_outcomes.pdf": "5076dd13e2adc810bc0dc90bcb9c0521a86a7d78e694f36edb7c28223214ebeb",
+    "fig_v2_outcomes.png": "0187dd80e9bb0d407c717fdf671b8fd12a6347cdcf659d479a84eb13fb6480e5",
+    "fig_v2_ratios.pdf": "594152220ca810d4160682356b65aab1529420abf909b195c2eb4266805d9f05",
+    "fig_v2_ratios.png": "b29272e4e02976f09b2c3a5602343dc69eaac3fb7dcda73e5a588f7467f102f3",
+    "fig_v2_system.pdf": "7f594e6afcc7e9f1847d852513858eeeab43da8f9e8388dc3e6142c4fb4337dd",
+    "fig_v2_system.png": "e0c4fe9315aad52ad7f151d7a5469faef261f71cd8948958fb901238c61f4286"
+  }
+}

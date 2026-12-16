@@ -1,0 +1,23 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local environments, caches & containers
+.conda/
+.venv/
+.cache/
+*.sif
+
+# Raw Slurm logs & large experiment run outputs
+logs/
+outputs/
+*.out
+*.err
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/

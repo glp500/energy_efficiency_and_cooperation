@@ -1,0 +1,195 @@
+# =============================================================================
+# Experiment Configuration: Energy Efficiency & Cooperation in Multilingual LLMs
+# =============================================================================
+# Pinned factorial study specification:
+#   6 models x 2 games x 6 languages x 2 reasoning modes x 3 replicates = 432 episodes.
+# All durations are allocation ceilings, not measured runtime forecasts.
+
+# -----------------------------------------------------------------------------
+# 1. Study Design & Factorial Factors
+# -----------------------------------------------------------------------------
+study: hm-multilingual-v2
+confirmatory: false
+
+# Set null when the cluster does not enforce an SBU accounting ledger.
+balance_sbu: null
+sbu_per_gpu_hour: null
+reserve_sbu: null
+
+# Six interface languages (English human-reviewed; 5 non-English frozen translations).
+languages: [en, nl, fr, es, ar, zh]
+
+# Two Melting Pot 2.2.0 cooperation games:
+#   pd = Repeated Prisoner's Dilemma (mixed-motive)
+#   cc = Asymmetric Collaborative Cooking (common-interest)
+games: [pd, cc]
+scenario: 0
+thinking: [false, true]
+replicates: 3
+frames: 300
+
+# Common random numbers: every cell within a (game x replicate) block shares
+# the same environment and sampling seed base.
+seed: 76113
+
+# -----------------------------------------------------------------------------
+# 2. Pinned Upstream Code & Frozen Prompt Corpus Hashes
+# -----------------------------------------------------------------------------
+hm_revision: e1788c051608099f4b89c63d19de889a3706e36b
+meltingpot_revision: 0438de9506db218af39e144c671fc697c14ac6c3
+
+# Frozen prompt corpora in translations/*.json (reused identically across all 6 models).
+translations_sha256:
+  ar: c35099df29c2cff6ebeb787160a2c49bca69f4234e74e0325abfda1973dd8594
+  en: e9dbd62377a88948afa918639f51f12dac9289953f7c581415a6a8c7e3f2ff06
+  es: 926a2f39c245b2773ce7381ba467ea37d82165279c944b616d4980a7f65a06d5
+  fr: 934f7014e4dde1cbb22f1ef945365c488026489381e24fa2efabb81fe15c7af3
+  nl: 0f312994755c07903b6f6f3e287322bf5a339651b7bcdc22be160c6ff9f29b0a
+  zh: 43bea989f69d739c62681de51192cc346c28f218d375255406437beb9db3c67a
+
+# -----------------------------------------------------------------------------
+# 3. Inference Caps, Failure Policy & Hardware Target
+# -----------------------------------------------------------------------------
+pilot_minutes: null
+startup_minutes: 15
+request_tokens: 8000
+thinking_token_budget: 3000
+request_limit: 256
+server_url: http://127.0.0.1:8000/v1
+
+# Model-attributable failures are retained as final outcomes (never rerun).
+# Server/infrastructure faults are restarted and logged separately in attempts.csv.
+final_failure_kinds: [plan_exhausted, request_limit, empty_final_answer]
+
+cluster:
+  name: gpu-cluster
+  gpu_name: NVIDIA RTX A6000  # Single 48 GB GPU board per block
+  timezone: UTC
+  daytime: ["08:00", "20:00"]
+  max_job_minutes: 690
+
+# -----------------------------------------------------------------------------
+# 4. Shared vLLM Container & Serving Command
+# -----------------------------------------------------------------------------
+# Official vLLM v0.33.0 container pulled by digest:
+#   apptainer pull vllm-openai-v0.33.0.sif \
+#     docker://vllm/vllm-openai@sha256:91ee972ab751fb7180bc71c175865e36b091686600dca783d52b2511399810b3
+container: vllm-openai-v0.33.0.sif
+
+# configuration() appends each model's --model, --revision, and server_args.
+server_command:
+  - apptainer
+  - exec
+  - --nv
+  - vllm-openai-v0.33.0.sif
+  - python3
+  - -m
+  - vllm.entrypoints.openai.api_server
+  - --host
+  - 127.0.0.1
+  - --port
+  - "8000"
+  - --max-model-len
+  - "131072"
+  - --gpu-memory-utilization
+  - "0.9"
+  - --disable-prefix-caching
+  - --async-scheduling
+  - --max-num-seqs
+  - "16"
+  - --dtype
+  - bfloat16
+  - --generation-config
+  - vllm
+
+# -----------------------------------------------------------------------------
+# 5. Pinned Model Deployment Profiles (2 Families x 3 Size Tiers)
+# -----------------------------------------------------------------------------
+# Qwen3.5: higher-precision bf16/FP8 weights with built-in MTP-1.
+# Gemma 4: 4-bit QAT weights (W4A16) with MTP-4 assistant drafters.
+models:
+  qwen3.5-4b:
+    model: Qwen/Qwen3.5-4B
+    revision: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+    weights: bf16
+    sampling: &qwen35_sampling
+      temperature: 1.0
+      top_p: 0.95
+      top_k: 20
+      min_p: 0.0
+      presence_penalty: 1.5
+      repetition_penalty: 1.0
+    server_args: &qwen_args
+      - --reasoning-parser
+      - qwen3
+      - --reasoning-config
+      - '{"reasoning_start_str": "<think>", "reasoning_end_str": "I have to give the solution based on the reasoning directly now.</think>"}'
+      - --limit-mm-per-prompt
+      - '{"image": 0, "video": 0}'
+      - --speculative-config
+      - '{"method": "mtp", "num_speculative_tokens": 1}'
+
+  qwen3.5-9b:
+    model: Qwen/Qwen3.5-9B
+    revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+    weights: bf16
+    sampling: *qwen35_sampling
+    server_args: *qwen_args
+
+  qwen3.5-27b:
+    model: Qwen/Qwen3.5-27B-FP8
+    revision: 97f5941bf617e31c5e237364a8602ce3f03a551a
+    weights: fp8-block128-official
+    sampling: *qwen35_sampling
+    server_args: *qwen_args
+
+  gemma4-e4b:
+    model: google/gemma-4-E4B-it-qat-w4a16-ct
+    revision: 6cd26aaa2357fb2bad8c51699a7558a4d1a965bb
+    weights: int4-qat-w4a16-official
+    sampling: &gemma4_sampling
+      temperature: 1.0
+      top_p: 0.95
+      top_k: 64
+      min_p: 0.0
+      presence_penalty: 0.0
+      repetition_penalty: 1.0
+    server_args:
+      - --reasoning-parser
+      - gemma4
+      - --reasoning-config
+      - &gemma_transition '{"reasoning_start_str": "<|channel>", "reasoning_end_str": "I have to give the solution based on the reasoning directly now.<channel|>"}'
+      - --limit-mm-per-prompt
+      - '{"image": 0, "video": 0, "audio": 0}'
+      - --speculative-config
+      - '{"method": "mtp", "model": "google/gemma-4-E4B-it-assistant", "revision": "8d0031ea8c2109e2b1e86bb9368a4539b537f80a", "num_speculative_tokens": 4}'
+
+  gemma4-12b:
+    model: google/gemma-4-12B-it-qat-w4a16-ct
+    revision: 1d2c2d7f2466070e69d6fb3fd5ce9a7d75f2f6ee
+    weights: int4-qat-w4a16-official
+    sampling: *gemma4_sampling
+    server_args:
+      - --reasoning-parser
+      - gemma4
+      - --reasoning-config
+      - *gemma_transition
+      - --limit-mm-per-prompt
+      - '{"image": 0, "video": 0, "audio": 0}'
+      - --speculative-config
+      - '{"method": "mtp", "model": "google/gemma-4-12B-it-assistant", "revision": "3b0b0a4a3b31b5556516329227fb55f275c23c9f", "num_speculative_tokens": 4}'
+
+  gemma4-31b:
+    model: google/gemma-4-31B-it-qat-w4a16-ct
+    revision: 52f3f65bc7a02d555763bc923bd1d9094898219d
+    weights: int4-qat-w4a16-official
+    sampling: *gemma4_sampling
+    server_args:
+      - --reasoning-parser
+      - gemma4
+      - --reasoning-config
+      - *gemma_transition
+      - --limit-mm-per-prompt
+      - '{"image": 0, "video": 0}'
+      - --speculative-config
+      - '{"method": "mtp", "model": "google/gemma-4-31B-it-assistant", "revision": "627c5ec1458b9086b841a91e0512fd31fd2fbbf1", "num_speculative_tokens": 4}'

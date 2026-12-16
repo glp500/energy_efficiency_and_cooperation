@@ -1,0 +1,13 @@
+[project]
+name = "energy-efficiency-and-cooperation"
+version = "1.0.0"
+description = "Energy Efficiency and Cooperation in Interactive Multilingual LLM Agents"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "experiment", "analysis"]
+
+[tool.ruff]
+line-length = 120
+exclude = ["vendor"]
