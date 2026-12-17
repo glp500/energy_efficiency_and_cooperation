@@ -739,17 +739,16 @@ def make_fig_v2_intro_problem(
     ax.plot([38.2, 98.0], [130.6, 130.6], color=hair, lw=0.65, zorder=3)
 
     # Bottom half of card: Matched-seed EN vs ZH verbosity (Gemma 4 12B call 0)
-    ax.text(38.9, 127.6, "Matched EN vs. ZH (G-12B · call 0)", fontsize=4.65, fontweight="bold", color=ink, va="center", zorder=5)
-    ax.text(38.9, 123.5, "EN (779p->138g):", fontsize=4.35, fontweight="bold", color=muted, va="center", zorder=5)
-    ax.text(59.4, 123.5, "\"High-level strategy: I will...\"", fontsize=4.25, style="italic", color=muted, va="center", zorder=5)
-    ax.text(38.9, 118.8, "ZH (745p->292g, 2.1×):", fontsize=4.35, fontweight="bold", color=B_SIG, va="center", zorder=5)
+    ax.text(38.9, 127.0, "Matched EN vs. ZH (G-12B · call 0)", fontsize=4.75, fontweight="bold", color=ink, va="center", zorder=5)
+    ax.text(38.9, 122.2, "EN (779p->138g):", fontsize=4.45, fontweight="bold", color=muted, va="center", zorder=5)
+    ax.text(60.0, 122.2, "\"High-level strategy: I will...\"", fontsize=4.35, style="italic", color=muted, va="center", zorder=5)
+    ax.text(38.9, 117.0, "ZH (745p->292g, 2.1×):", fontsize=4.45, fontweight="bold", color=B_SIG, va="center", zorder=5)
     if CJK_FONT_PATH.exists():
-        cjk_fp = FontProperties(fname=str(CJK_FONT_PATH), size=4.65)
-        ax.text(38.9, 114.2, "高级策略：我的首要目标是与搭档协作", fontproperties=cjk_fp, color=B_SIG, va="center", zorder=5)
-        ax.text(76.2, 114.2, "...", fontsize=4.65, fontweight="bold", color=B_SIG, ha="left", va="center", zorder=5)
+        cjk_fp = FontProperties(fname=str(CJK_FONT_PATH), size=4.85)
+        ax.text(38.9, 112.0, "高级策略：我的首要目标是与搭档协作", fontproperties=cjk_fp, color=B_SIG, va="center", zorder=5)
+        ax.text(77.8, 112.0, "...", fontsize=4.85, fontweight="bold", color=B_SIG, ha="left", va="center", zorder=5)
     else:
-        ax.text(38.9, 114.2, "[292 Chinese output tokens]", fontsize=4.35, color=B_SIG, va="center", zorder=5)
-    ax.text(38.9, 110.4, "Shorter prompt, 2.1× output tokens", fontsize=4.25, color=muted, va="center", zorder=5)
+        ax.text(38.9, 112.0, "[292 Chinese output tokens]", fontsize=4.45, color=B_SIG, va="center", zorder=5)
 
     # -------------------------------------------------------------------------
     # (b) Real 1 Hz NVML Cumulative Wh Trace (y=46..103)
@@ -2980,68 +2979,68 @@ def make_fig_v2_system() -> None:
     hm_img = np.asarray(Image.open(HM_SPECIMEN).convert("RGB"))
     t_min, w_trace, _ = _load_nvml_series("v2-collection-gemma4-e4b", "episode-0063")
 
-    fig = plt.figure(figsize=(TEXT_W, 2.94))
+    fig = plt.figure(figsize=(TEXT_W, 2.78))
     fig.patch.set_facecolor("#FFFFFF")
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
     ax.set_xlim(0, 160)
-    ax.set_ylim(0, 74.6)
+    ax.set_ylim(0, 70.6)
     ax.axis("off")
 
     def pbox(x, y, w, h, fc="#FFFFFF", ec=hair, lw=0.65, ls="-", z=2):
         ax.add_patch(Rectangle((x, y), w, h, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z))
 
     # Top Factor Strip — clean pure white plates WITHOUT repeated mini-logos
-    pbox(2.0, 66.8, 53.5, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
-    ax.text(28.75, 69.9, "2 Melting Pot games × 3 shared seeds",
+    pbox(2.0, 63.0, 53.5, 6.0, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(28.75, 66.0, "2 Melting Pot games × 3 shared seeds",
             fontsize=5.9, fontweight="bold", color=ink, ha="center", va="center", zorder=4)
 
-    pbox(63.2, 66.8, 42.6, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
-    ax.text(84.5, 69.9, "6 Languages: EN · AR · ES · FR · NL · ZH",
+    pbox(63.2, 63.0, 42.6, 6.0, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(84.5, 66.0, "6 Languages: EN · AR · ES · FR · NL · ZH",
             fontsize=5.75, fontweight="bold", color=COOP_COL, ha="center", va="center", zorder=4)
 
-    pbox(113.5, 66.8, 44.0, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
-    ax.text(135.5, 69.9, "6 LLMs × Explicit reasoning (off / on)",
+    pbox(113.5, 63.0, 44.0, 6.0, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(135.5, 66.0, "6 LLMs × Explicit reasoning (off / on)",
             fontsize=5.8, fontweight="bold", color=ink, ha="center", va="center", zorder=4)
 
     ak_down = {"arrowstyle": "-|>,head_length=4.0,head_width=1.4", "color": frame_c, "lw": 0.90, "zorder": 4}
     for cx in (28.75, 84.5, 135.5):
-        ax.add_patch(FancyArrowPatch((cx, 66.6), (cx, 60.2), **ak_down))
+        ax.add_patch(FancyArrowPatch((cx, 62.8), (cx, 56.6), **ak_down))
 
-    # Dashed Crimson NVML Measurement Scope + white bottom label
-    pbox(1.0, 6.6, 158.0, 55.2, fc="#FFFFFF", ec=B_SIG, lw=0.95, ls="--", z=1)
-    pbox(22.0, 1.4, 116.0, 4.4, fc="#FFFFFF", ec=B_SIG, lw=0.75, z=6)
-    _place_logo(ax, EXT_DIR / "nvidia.png", 25.0, 3.6, zoom=0.0145, z=8)
+    # Dashed Crimson NVML Measurement Scope + concise white bottom label
+    pbox(1.0, 6.6, 158.0, 51.6, fc="#FFFFFF", ec=B_SIG, lw=0.95, ls="--", z=1)
+    pbox(33.5, 1.4, 93.0, 4.4, fc="#FFFFFF", ec=B_SIG, lw=0.75, z=6)
+    _place_logo(ax, EXT_DIR / "nvidia.png", 36.5, 3.6, zoom=0.0145, z=8)
     ax.text(
-        82.2, 3.6,
-        "NVML GPU energy scope: episode setup + gameplay (excludes server startup, idle gaps, and reruns)",
-        fontsize=5.45, fontweight="bold", color=B_SIG, ha="center", va="center", zorder=7,
+        82.0, 3.6,
+        "NVML scope: episode setup + gameplay (excl. startup, idle, reruns)",
+        fontsize=5.55, fontweight="bold", color=B_SIG, ha="center", va="center", zorder=7,
     )
 
     # -------------------------------------------------------------------------
-    # STAGE (1): Cooperation Games (x=2.5..55.5)
+    # STAGE (1): Cooperation Games (x=2.5..55.5) — expanded downward, no footer
     # -------------------------------------------------------------------------
-    pbox(2.5, 9.8, 53.0, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
-    ax.text(4.3, 56.9, "(1) Cooperation Games", fontsize=6.55, fontweight="bold", color=ink, va="center", zorder=4)
-    _place_logo(ax, EXT_DIR / "deepmind.png", 38.6, 56.9, zoom=0.0125, z=6)
-    ax.text(53.8, 56.9, "Melting Pot 2.2", fontsize=5.2, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
-    ax.plot([3.5, 54.5], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
+    pbox(2.5, 9.6, 53.0, 46.6, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(4.3, 53.4, "(1) Cooperation Games", fontsize=6.55, fontweight="bold", color=ink, va="center", zorder=4)
+    _place_logo(ax, EXT_DIR / "deepmind.png", 38.6, 53.4, zoom=0.0125, z=6)
+    ax.text(53.8, 53.4, "Melting Pot 2.2", fontsize=5.2, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
+    ax.plot([3.5, 54.5], [50.9, 50.9], color=hair, lw=0.65, zorder=3)
 
     game_cards = [
-        (4.0,  24.5, "Prisoner's Dilemma",    "Mixed-motive · 300 steps", frame_c,  pd_stack,
+        (4.0,  24.5, "Prisoner's Dilemma",    "Mixed-motive · 300 steps",    frame_c,  pd_stack,
          [("#22C55E", "Cooperate"), ("#EF4444", "Defect")]),
-        (29.7, 24.5, "Collaborative Cooking", "Common-interest · 2 pots", COOP_COL, cc_stack,
+        (29.7, 24.5, "Collaborative Cooking", "Common-interest · 300 steps", COOP_COL, cc_stack,
          [("#A16207", "Split counter"), ("#8C8277", "2 pots")]),
     ]
     for gx, gw, gtitle, gsub, gcol, stack, chips in game_cards:
-        pbox(gx, 16.0, gw, 36.6, fc="#FFFFFF", ec=hair, lw=0.65, z=3)
-        ax.text(gx + 1.0, 50.7, gtitle, fontsize=5.2, fontweight="bold", color=ink, va="center", zorder=4)
-        ax.text(gx + 1.0, 48.0, gsub, fontsize=4.4, color=gcol, fontweight="bold", va="center", zorder=4)
+        pbox(gx, 11.4, gw, 38.0, fc="#FFFFFF", ec=hair, lw=0.65, z=3)
+        ax.text(gx + 1.0, 47.5, gtitle, fontsize=5.25, fontweight="bold", color=ink, va="center", zorder=4)
+        ax.text(gx + 1.0, 44.8, gsub, fontsize=4.4, color=gcol, fontweight="bold", va="center", zorder=4)
 
         for idx_f, (stamp, arr) in enumerate(stack):
             fx = gx + 1.0 + idx_f * 1.25
-            fy = 26.0 - idx_f * 1.65
+            fy = 21.8 - idx_f * 1.75
             fw = gw - 4.5
-            fh = 17.8
+            fh = 18.8
             pbox(fx, fy, fw, fh, fc="#000000", ec=ink, lw=0.60 if idx_f == 2 else 0.45, z=4.2 + idx_f * 1.0)
             ax.imshow(arr, extent=[fx + 0.12, fx + fw - 0.12, fy + 0.12, fy + fh - 0.12],
                       aspect="auto", interpolation="nearest", zorder=4.3 + idx_f * 1.0)
@@ -3058,71 +3057,65 @@ def make_fig_v2_system() -> None:
 
         chip_xs = [gx + 1.0, gx + 13.0] if gtitle.startswith("Prisoner") else [gx + 0.8, gx + 15.2]
         for cx_chip, (cfill, clbl) in zip(chip_xs, chips):
-            pbox(cx_chip, 17.6, 1.8, 1.8, fc=cfill, ec=ink, lw=0.50, z=5.0)
-            ax.text(cx_chip + 2.3, 18.5, clbl, fontsize=4.35, fontweight="bold", color=ink, va="center", zorder=5.0)
-
-    ax.text(29.0, 12.8, "1 focal LLM agent vs. fixed Scenario 0 partner · 300 steps",
-            fontsize=4.75, color=muted, ha="center", va="center", zorder=4)
+            pbox(cx_chip, 13.0, 1.8, 1.8, fc=cfill, ec=ink, lw=0.50, z=5.0)
+            ax.text(cx_chip + 2.3, 13.9, clbl, fontsize=4.4, fontweight="bold", color=ink, va="center", zorder=5.0)
 
     # -------------------------------------------------------------------------
-    # STAGE (2): Hypothetical Minds Agent — ORIGINAL Cross et al. (2025) Figure
+    # STAGE (2): Hypothetical Minds Agent — expanded original figure, no footer
     # -------------------------------------------------------------------------
-    pbox(63.2, 9.8, 42.6, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
-    ax.text(65.0, 56.9, "(2) Hypothetical Minds Agent", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
-    ax.plot([64.2, 104.8], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
+    pbox(63.2, 9.6, 42.6, 46.6, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(65.0, 53.4, "(2) Hypothetical Minds Agent", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
+    ax.plot([64.2, 104.8], [50.9, 50.9], color=hair, lw=0.65, zorder=3)
 
     hm_h, hm_w = hm_img.shape[:2]
     aspect_hm = hm_w / hm_h
     ux_per_in = 160.0 / TEXT_W
-    uy_per_in = 74.6 / 2.94
-    target_h = 35.8
+    uy_per_in = 70.6 / 2.78
+    target_h = 37.2
     target_w = target_h * aspect_hm * (ux_per_in / uy_per_in)
-    if target_w > 39.2:
-        target_w = 39.2
+    if target_w > 39.4:
+        target_w = 39.4
         target_h = target_w / aspect_hm * (uy_per_in / ux_per_in)
     hx = 63.2 + (42.6 - target_w) / 2.0
-    hy = 16.2 + (36.5 - target_h) / 2.0
+    hy = 11.4 + (38.0 - target_h) / 2.0
     pbox(hx - 0.5, hy - 0.5, target_w + 1.0, target_h + 1.0, fc="#FFFFFF", ec=hair, lw=0.60, z=3)
     ax.imshow(hm_img, extent=[hx, hx + target_w, hy, hy + target_h], aspect="auto", interpolation="lanczos", zorder=4)
-
-    ax.text(84.5, 12.8, "Original figure from Cross et al. (2025) · *calls local LLM",
-            fontsize=4.75, color=muted, ha="center", va="center", zorder=4)
 
     # -------------------------------------------------------------------------
     # STAGE (3): Local GPU Server + nvidia-smi Readout + Real 1 Hz NVML P(t)
     # -------------------------------------------------------------------------
-    pbox(113.5, 9.8, 44.0, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
-    ax.text(115.3, 56.9, "(3) Local GPU & NVML", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
-    _place_logo(ax, EXT_DIR / "vllm.png", 145.6, 56.9, zoom=0.0135, z=6)
-    ax.text(155.8, 56.9, "vLLM 0.33", fontsize=5.1, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
-    ax.plot([114.5, 156.5], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
+    pbox(113.5, 9.6, 44.0, 46.6, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(115.3, 53.4, "(3) Local GPU & NVML", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
+    _place_logo(ax, EXT_DIR / "vllm.png", 145.6, 53.4, zoom=0.0135, z=6)
+    ax.text(155.8, 53.4, "vLLM 0.33", fontsize=5.1, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
+    ax.plot([114.5, 156.5], [50.9, 50.9], color=hair, lw=0.65, zorder=3)
 
     # Model stack plate with official Qwen + Gemma logos
-    pbox(115.2, 43.4, 40.6, 9.5, fc=log_bg, ec=hair, lw=0.60, z=3)
-    _place_logo(ax, EXT_DIR / "qwen.png",  118.2, 50.1, zoom=0.0130, z=6)
-    ax.text(121.0, 50.1, "Qwen3.5 (4B–27B) · bf16/FP8 · MTP-1", fontsize=4.6, fontweight="bold", color=B_QWEN, va="center", zorder=5)
-    _place_logo(ax, EXT_DIR / "gemma.png", 118.2, 46.0, zoom=0.0130, z=6)
-    ax.text(121.0, 46.0, "Gemma 4 (E4B–31B) · int4 QAT · MTP-4", fontsize=4.6, fontweight="bold", color=B_GEMMA, va="center", zorder=5)
+    pbox(115.2, 40.4, 40.6, 9.1, fc=log_bg, ec=hair, lw=0.60, z=3)
+    _place_logo(ax, EXT_DIR / "qwen.png",  118.2, 46.9, zoom=0.0130, z=6)
+    ax.text(121.0, 46.9, "Qwen3.5 (4B–27B) · bf16/FP8 · MTP-1", fontsize=4.6, fontweight="bold", color=B_QWEN, va="center", zorder=5)
+    _place_logo(ax, EXT_DIR / "gemma.png", 118.2, 42.9, zoom=0.0130, z=6)
+    ax.text(121.0, 42.9, "Gemma 4 (E4B–31B) · int4 QAT · MTP-4", fontsize=4.6, fontweight="bold", color=B_GEMMA, va="center", zorder=5)
 
     # Real anonymized nvidia-smi telemetry readout strip (exact ep-0063 medians)
-    pbox(115.2, 38.2, 40.6, 4.2, fc="#111827", ec="#111827", lw=0.50, z=3)
-    ax.text(135.5, 40.3, "nvidia-smi: 69°C | 252W/300W | 44.0 GiB | 100%",
+    pbox(115.2, 35.4, 40.6, 4.1, fc="#111827", ec="#111827", lw=0.50, z=3)
+    ax.text(135.5, 37.45, "nvidia-smi: 69°C | 252W/300W | 44.0 GiB | 100%",
             fontsize=3.85, family="monospace", fontweight="bold", color="#86EFAC", ha="center", va="center", zorder=5)
 
     # Real 1 Hz NVML GPU Power Waveform inset axis
-    ix0, iy0, iw, ih = 121.6 / 160.0, 19.6 / 74.6, 33.4 / 160.0, 16.8 / 74.6
+    ix0, iy0, iw, ih = 121.6 / 160.0, 18.6 / 70.6, 33.4 / 160.0, 15.6 / 70.6
     ax_p = fig.add_axes([ix0, iy0, iw, ih], zorder=6)
     ax_p.set_facecolor("#FFFFFF")
     ax_p.fill_between(t_min, 0, w_trace, facecolor=sig_tint_soft, edgecolor="none", zorder=2)
     ax_p.plot(t_min, w_trace, color=B_SIG, lw=0.75, zorder=3)
     ax_p.axhline(300, color=hair, lw=0.6, ls=":", zorder=1)
     ax_p.set_xlim(0, t_min[-1])
-    ax_p.set_ylim(0, 375)
+    ax_p.set_ylim(0, 385)
     ax_p.set_xticks([0, 3, 6])
     ax_p.set_yticks([0, 150, 300])
-    ax_p.tick_params(axis="both", labelsize=4.65, length=2.0, pad=1.3)
+    ax_p.tick_params(axis="both", labelsize=4.65, length=2.0, pad=1.2)
     ax_p.set_ylabel("GPU (W)", fontsize=4.8, fontweight="bold", color=ink, labelpad=1.2)
-    ax_p.set_xlabel("Episode time (min)", fontsize=4.75, fontweight="bold", color=ink, labelpad=1.0)
+    ax_p.set_xlabel("Episode time (min)", fontsize=4.75, fontweight="bold", color=ink, labelpad=0.9)
     ax_p.spines["top"].set_visible(False)
     ax_p.spines["right"].set_visible(False)
     ax_p.spines["left"].set_linewidth(0.75)
@@ -3131,17 +3124,17 @@ def make_fig_v2_system() -> None:
               transform=ax_p.transAxes, fontsize=4.55, fontweight="bold", color=B_SIG,
               ha="center", va="top", path_effects=halo, zorder=5)
 
-    # NVIDIA hardware badge at bottom of Stage 3
-    _place_logo(ax, EXT_DIR / "nvidia.png", 118.2, 12.8, zoom=0.0145, z=6)
-    ax.text(121.0, 12.8, "Exclusive RTX A6000 (48 GB) · 300 W TDP",
-            fontsize=4.7, fontweight="bold", color=ink, va="center", zorder=5)
+    # NVIDIA hardware badge at bottom of Stage 3 (no "Exclusive")
+    _place_logo(ax, EXT_DIR / "nvidia.png", 121.6, 12.2, zoom=0.0145, z=6)
+    ax.text(124.5, 12.2, "RTX A6000 (48 GB) · 300 W TDP",
+            fontsize=4.8, fontweight="bold", color=ink, va="center", zorder=5)
 
     # Clean bidirectional loop arrows between stages
     for (x0, x1, y, lbl, col, dy) in (
-        (56.0,  62.8,  39.0, "state",   ink,     +2.4),
-        (62.8,  56.0,  30.5, "actions", frame_c, -2.5),
-        (106.3, 113.0, 39.0, "prompts", B_QWEN,  +2.4),
-        (113.0, 106.3, 30.5, "replies", B_SIG,   -2.5),
+        (56.0,  62.8,  36.0, "state",   ink,     +2.4),
+        (62.8,  56.0,  27.8, "actions", frame_c, -2.5),
+        (106.3, 113.0, 36.0, "prompts", B_QWEN,  +2.4),
+        (113.0, 106.3, 27.8, "replies", B_SIG,   -2.5),
     ):
         ax.add_patch(FancyArrowPatch((x0, y), (x1, y),
                                      arrowstyle="-|>,head_length=3.8,head_width=1.4",

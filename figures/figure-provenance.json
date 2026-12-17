@@ -15,21 +15,21 @@
   },
   "source_csv_sha256": "8dc1fb9a243f00358f575491a4ccddabfedce2f373f4bce85c7045fe46c613c1",
   "outputs": {
-    "fig_v2_app_paired_rq2.pdf": "446023d78c4066facbe60ca9135ee97c58f35fa6e8bd1d712be961e91cf3db9b",
+    "fig_v2_app_paired_rq2.pdf": "a4f4b050c32dd0a558119aabf54fdc34d001339484838fa01b9218ae7598243c",
     "fig_v2_app_paired_rq2.png": "39ac767e70404f0b9b32c8612e83e879d84cc92aaa4ac309374ed76edac75eb1",
-    "fig_v2_app_rq1_by_model.pdf": "1ab1505e98935ee89c8393561ca615b83f00c7c4f7b2bb0196e7280051e999af",
+    "fig_v2_app_rq1_by_model.pdf": "f978f70cc9d853138d92a17108a0edd2cc0c716918554400d2f11e3b32811949",
     "fig_v2_app_rq1_by_model.png": "21c9c0cca4246c816ae57f5c9a7d35dd43a38445af37d05b4ac784f8a54ecf92",
-    "fig_v2_heuristics.pdf": "cb2faac67ea1ca9066b3bbfb865bcf85af06725a5a414ead38a41255ee3f4f5e",
+    "fig_v2_heuristics.pdf": "2af8b5cbfd5219cd53a492a8da01206a75d05208d721fa63675ddd100890501b",
     "fig_v2_heuristics.png": "12c01d01bb196d3713d06d9d81203dc67959f8a71755dcb2f6c10f690d88c41f",
-    "fig_v2_intro_problem.pdf": "94e8d08a041de4edc7c83fe5a6d23b4da96acd836d40986e2f14bb0ca2934583",
-    "fig_v2_intro_problem.png": "2361d409cdae7ff28ebd3f40df20490a1ff6229969f8c73d8ddd4c796e69132f",
-    "fig_v2_isoenergy.pdf": "3758ca6bad6551ab2a6036915af3306f7143e8f0328b79f47c2ede13265e3c57",
+    "fig_v2_intro_problem.pdf": "0f36833847914df68def5ccdbebe43ab77646eeaf32a9229cafe701422274352",
+    "fig_v2_intro_problem.png": "8cc72f0e22c22ce70d405e461a4525549c73771654571b5961f00ecac0280e51",
+    "fig_v2_isoenergy.pdf": "8d90f3a5ee542262ad6f1b897e72cfcecf40e44b950bfb770be4db221c65e024",
     "fig_v2_isoenergy.png": "2ac1f8b2ed373f8ddef37904315eab5ab9866412d355f1c5c6cc68667a0fb99c",
-    "fig_v2_outcomes.pdf": "ea3c4e855182e03f5786c0c3674cf8672466b6d6f0e09a89a4bfb9a9f3310dac",
+    "fig_v2_outcomes.pdf": "e0a09d3f1a075913ffe320d583006c950997dd5fcfaa8858d914cc3d5459a694",
     "fig_v2_outcomes.png": "1048947fecc7fe9853b2b9e031a60864fd460ad1d949f4dc685eb085f481fdd2",
-    "fig_v2_ratios_simpson.pdf": "fa7eb062504052129e352897a237c0ac3fac7815b22a34063bf4296ba030a86d",
+    "fig_v2_ratios_simpson.pdf": "a73e7c0d247d778578aa84bffe89792fb8ee2164f34b2fe762c1460a10d7876d",
     "fig_v2_ratios_simpson.png": "f8b69018ae105e5573e0948021af2db46fad7dfb7de8c5495a35c0c10d576f88",
-    "fig_v2_system.pdf": "7fa0ad74cc3bbf368869eb9596920614294d9710ac97de3c1dca86ac97e8d030",
-    "fig_v2_system.png": "a6635a5567d1fd00cb13c0335c51e27a231670bd56fb9960b1b6bf5430e06397"
+    "fig_v2_system.pdf": "4b37e60fc6c519162a49e49302526811686ccec0b8099d9aeb5d324a69f8f22a",
+    "fig_v2_system.png": "956101146aeb9af7c4099bf1260b5711c1cea65481d0dc6e529c9fc765052574"
   }
 }
