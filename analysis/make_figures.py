@@ -710,7 +710,7 @@ def make_fig_v2_intro_problem(
     # -------------------------------------------------------------------------
     # (a) Real CC frame + Verbatim Loop & EN/ZH Log Excerpts (y=107..155)
     # -------------------------------------------------------------------------
-    ax.text(1.0, 153.5, "(a) Real game frame & verbatim log excerpts",
+    ax.text(1.0, 153.5, "(a) Matched CC frame & logs",
             fontsize=6.45, fontweight="bold", color=ink, va="center")
 
     # Left: Real CC ep-0063 frame
@@ -754,7 +754,7 @@ def make_fig_v2_intro_problem(
     # -------------------------------------------------------------------------
     # (b) Real 1 Hz NVML Cumulative Wh Trace (y=46..103)
     # -------------------------------------------------------------------------
-    ax.text(1.0, 103.8, "(b) Real 1 Hz NVML GPU energy trace (matched-seed CC)",
+    ax.text(1.0, 103.8, "(b) Cumulative GPU energy (1 Hz NVML)",
             fontsize=6.45, fontweight="bold", color=ink, va="center")
     _place_logo(ax, EXT_DIR / "nvidia.png", 96.0, 103.8, zoom=0.0120, z=6)
 
@@ -813,7 +813,7 @@ def make_fig_v2_intro_problem(
     # -------------------------------------------------------------------------
     # (c) Real Empirical Summary from episodes.csv & rq1_language.csv (y=2..41)
     # -------------------------------------------------------------------------
-    ax.text(1.0, 39.8, "(c) Language energy & PD cooperation (n=421 episodes)",
+    ax.text(1.0, 39.8, "(c) Language energy & PD cooperation (n=421)",
             fontsize=6.45, fontweight="bold", color=ink, va="center")
 
     ax_lang = fig.add_axes([0.105, 0.064, 0.505, 0.168], zorder=5)
@@ -3127,7 +3127,7 @@ def make_fig_v2_system() -> None:
     ax_p.spines["right"].set_visible(False)
     ax_p.spines["left"].set_linewidth(0.75)
     ax_p.spines["bottom"].set_linewidth(0.75)
-    ax_p.text(0.50, 0.99, r"Real 1 Hz NVML $P(t)$ · $\int P\,dt = 26.0$ Wh",
+    ax_p.text(0.50, 0.99, r"1 Hz NVML $P(t)$ · $\int P\,dt = 26.0$ Wh",
               transform=ax_p.transAxes, fontsize=4.55, fontweight="bold", color=B_SIG,
               ha="center", va="top", path_effects=halo, zorder=5)
 
