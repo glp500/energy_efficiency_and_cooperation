@@ -64,7 +64,7 @@ energy_efficiency_and_cooperation/
 │   ├── analyze.py             #   Primary matched-set OLS (HC3 + Holm), Wilcoxon & sensitivity checks
 │   ├── diagnostics.py         #   Self-contained residual normality & heteroscedasticity checks
 │   ├── tactile_engine.py      #   ACL two-column typography, L-axes & vector styling helpers
-│   └── make_figures.py        #   Generates all 9 paper figures (Figs. 1–6 + Appendix Figs. 7–9)
+│   └── make_figures.py        #   Generates all 8 paper figures (Figs. 1–4 + Appendix Figs. 5–8)
 │
 ├── assets/                    # Static visual assets for README & standalone figure rendering
 │   ├── pipeline_overview.png  #   Figure 2 banner displayed above
@@ -79,7 +79,7 @@ energy_efficiency_and_cooperation/
 
 ## Quickstart: Reproduce All Statistics & Figures
 
-Reproducing all statistical tables, diagnostic checks, and all 9 ACL publication figures requires **no GPU** and takes under 30 seconds.
+Reproducing all statistical tables, diagnostic checks, and all 8 ACL publication figures requires **no GPU** and takes under 30 seconds.
 
 ### 1. Create the environment
 
@@ -103,15 +103,15 @@ python analysis/diagnostics.py
 
 Outputs are written to `data/results/` (`rq1_language.csv`, `rq2_thinking.csv`, `rq3_thinking_effect.csv`, `rq3_energy_association.csv`, `sensitivity.csv`, `extras.json`, and `diagnostics/`).
 
-### 4. Render all 9 publication figures (PDF + 600-DPI PNG)
+### 4. Render all 8 publication figures (PDF + 600-DPI PNG)
 
 ```bash
 python analysis/make_figures.py
 ```
 
-Outputs are written to `figures/`:
-- **Main paper:** `fig_v2_intro_problem`, `fig_v2_system`, `fig_v2_games`, `fig_v2_ratios`, `fig_v2_isoenergy`, `fig_v2_energy_outcomes`
-- **Appendix:** `fig_v2_app_rq1_by_model`, `fig_v2_app_paired_rq2`, `fig_v2_outcomes`
+Outputs are written to `figures/` (and `assets/pipeline_overview.png` is synced to Figure 2):
+- **Main paper (Figs. 1–4):** `fig_v2_intro_problem`, `fig_v2_system`, `fig_v2_ratios_simpson`, `fig_v2_heuristics`
+- **Appendix (Figs. 5–8):** `fig_v2_app_rq1_by_model`, `fig_v2_app_paired_rq2`, `fig_v2_isoenergy`, `fig_v2_outcomes`
 
 ### 5. Run the CPU test suite
 
