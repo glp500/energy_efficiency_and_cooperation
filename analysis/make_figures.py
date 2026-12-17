@@ -43,8 +43,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
+from matplotlib.font_manager import FontProperties
 from matplotlib.gridspec import GridSpec
 from matplotlib.lines import Line2D
+from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from matplotlib.patches import (
     Circle,
     Ellipse,
@@ -60,21 +62,58 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLo
 from PIL import Image
 from scipy import stats
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
+ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = ROOT / "outputs/v2-analysis"
 RES_DIR = DATA_DIR / "results"
-OUT_DIR = ROOT / "figures"
+OUT_DIR = DATA_DIR / "acl-figures"
 
-PD_FRAMES_DIR = ROOT / "assets/frames/pd"
-CC_FRAMES_DIR = ROOT / "assets/frames/cc"
+PD_FRAMES_DIR = (
+    ROOT
+    / "outputs/pilot-12/episode-0003/frames/prisoners_dilemma_in_the_matrix__repeated"
+    / "agent_hm/scenario_0_2026-11-16_02-44-59/global"
+)
+CC_FRAMES_DIR = (
+    ROOT
+    / "outputs/pilot-12/episode-0004/frames/collaborative_cooking__asymmetric"
+    / "agent_hm/scenario_0_2026-11-16_02-54-11/global"
+)
 PD_FRAME = PD_FRAMES_DIR / "world_20.png"
 CC_FRAME = CC_FRAMES_DIR / "world_20.png"
 
-ASSETS_DIR = ROOT / "assets/specimens"
+ASSETS_DIR = Path(__file__).resolve().parent / "tactile_assets"
+EXT_DIR = Path(__file__).resolve().parent / "external_assets"
+CJK_FONT_PATH = Path("/usr/share/fonts/google-droid-sans-fonts/DroidSansFallbackFull.ttf")
 GPU_SPECIMEN = ASSETS_DIR / "gpu_hardware_specimen.jpg"
 HM_SPECIMEN = ASSETS_DIR / "hm_official_core.png"
 HM_FULL_SPECIMEN = ASSETS_DIR / "hm_official_fig1a.png"
 TOKEN_SPECIMEN = ASSETS_DIR / "token_blocks_specimen.jpg"
+
+
+def _trim_rgba(path: Path) -> np.ndarray:
+    im = Image.open(path).convert("RGBA")
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    return np.asarray(im)
+
+
+def _place_logo(ax, path: Path, x: float, y: float, zoom: float, z: int = 8) -> None:
+    arr = _trim_rgba(path)
+    oi = OffsetImage(arr, zoom=zoom, interpolation="lanczos")
+    ab = AnnotationBbox(oi, (x, y), frameon=False, pad=0.0, zorder=z)
+    ax.add_artist(ab)
+
+
+def _load_nvml_series(alloc: str, ep_id: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return (t_min, gpu_power_w, cumulative_wh) from logged 1 Hz power-samples.jsonl."""
+    for pf in sorted((ROOT / "outputs" / alloc).rglob("power-samples.jsonl")):
+        rows = [json.loads(l) for l in pf.read_text().splitlines() if f'"{ep_id}"' in l]
+        if rows:
+            t = np.array([r["monotonic_seconds"] for r in rows], dtype=float)
+            w = np.array([r["gpu_power_w"] for r in rows], dtype=float)
+            e = np.array([r["gpu_energy_mj"] for r in rows], dtype=float)
+            return (t - t[0]) / 60.0, w, (e - e[0]) / 3.6e6
+    raise FileNotFoundError(f"No NVML trace for {alloc}/{ep_id}")
 
 # Exact ACL A4 two-column geometry (a4paper, margin=2.5cm, columnsep=0.6cm).
 TEXT_W = 160.0 / 25.4  # 6.2992 in (453.54 pt)
@@ -612,246 +651,226 @@ def make_fig_v2_intro_problem(
     cells: pd.DataFrame,
     rq3_as: pd.DataFrame,
 ) -> None:
-    """Borderless enlarged Figure 1 (COL_W x 4.52 in, V1 Refined Editorial palette).
+    """Minimalist ACL Editorial Patchwork Figure 1 (Option 1A, COL_W x 4.68 in).
 
-    Preserves the 3-tier vertical layout while removing the outer border frame,
-    expanding card widths edge-to-edge (+11% larger print typography), and unifying
-    every semantic hue with Figs. 2–10.
+    Combines 100% authentic experimental evidence on pure white:
+      (a) Real Melting Pot ep-0063 CC frame + verbatim requests.jsonl loop excerpt
+          (Qwen3.5 4B 8,000-token cap vs. Gemma 4 E4B 373-token stop) and matched-seed
+          EN vs. ZH verbosity excerpt (Gemma 4 12B call 0: 138 vs. 292 output tokens).
+      (b) Real 1 Hz NVML cumulative GPU energy traces (ep-0063, power-samples.jsonl).
+      (c) Real empirical OLS language ratios (rq1_language.csv) and PD cooperation share.
     """
-    prompt_col = CHROME_COL
-    prompt_tint = CHROME_TINT
-    energy_col = B_SIG
-    energy_tint = SIG_TINT
-    coop_col = COOP_COL
-    coop_tint = COOP_TINT
-    neutral_bg = NEUTRAL_BG
-    neutral_hdr = CHROME_DARK
-    muted_col = B_MUTED
+    ink = "#111827"
+    muted = "#4B5563"
+    hair = "#CBD5E1"
+    frame_c = CHROME_COL
+    log_bg = "#F8FAFC"
+    halo = [pe.withStroke(linewidth=2.2, foreground="white")]
 
-    zh_ratio = float(rq1[(rq1["outcome"] == "GPU energy") & (rq1["contrast"] == "zh")]["ratio"].iloc[0])
-    q4_cc = float(cells[(cells["model_key"] == "qwen3.5-4b") & (cells["game"] == "cc") & (cells["thinking"] == 0)]["geo_wh"].iloc[0])
-    q27_cc = float(cells[(cells["model_key"] == "qwen3.5-27b") & (cells["game"] == "cc") & (cells["thinking"] == 0)]["geo_wh"].iloc[0])
-    loop_ratio = q4_cc / q27_cc
+    ep63_frame_path = (
+        ROOT
+        / "outputs/v2-collection-qwen3.5-4b/episode-0063/frames"
+        / "collaborative_cooking__asymmetric/agent_hm"
+        / "scenario_0_2026-12-07_20-50-30/global/world_100.png"
+    )
+    im_cc = Image.open(ep63_frame_path).convert("RGB")
+    cc_ep63_frame = np.asarray(im_cc.resize((im_cc.width * 14, im_cc.height * 14), Image.Resampling.NEAREST))
 
-    rq2_e = rq2[rq2["outcome"] == "GPU energy"]["ratio"].to_numpy()
-    reas_min, reas_max = float(rq2_e.min()), float(rq2_e.max())
+    def _rq1_lang(code: str) -> dict[str, float]:
+        sub = rq1[rq1["contrast"] == code]
+        p_row = sub[sub["outcome"] == "Prompt tokens per request"].iloc[0]
+        e_row = sub[sub["outcome"] == "GPU energy"].iloc[0]
+        return {
+            "p_pct": (float(p_row["ratio"]) - 1.0) * 100.0,
+            "p_lo": (float(p_row["ci_low"]) - 1.0) * 100.0,
+            "p_hi": (float(p_row["ci_high"]) - 1.0) * 100.0,
+            "e_pct": (float(e_row["ratio"]) - 1.0) * 100.0,
+            "e_lo": (float(e_row["ci_low"]) - 1.0) * 100.0,
+            "e_hi": (float(e_row["ci_high"]) - 1.0) * 100.0,
+        }
 
+    ar = _rq1_lang("ar")
+    zh = _rq1_lang("zh")
     pd_comp = c[c["game"] == "pd"]
     coop_off = float(pd_comp[pd_comp["thinking"] == 0]["pd_cooperation_share"].mean())
     coop_on = float(pd_comp[pd_comp["thinking"] == 1]["pd_cooperation_share"].mean())
     within_rho = float(rq3_as[rq3_as["outcome"] == "pd_cooperation_share"]["spearman_within_cell_median"].iloc[0])
+    pooled_rho = float(rq3_as[rq3_as["outcome"] == "pd_cooperation_share"]["spearman_pooled"].iloc[0])
 
-    fs = 1.11
-    fig = plt.figure(figsize=(COL_W, 4.52))
+    fig = plt.figure(figsize=(COL_W, 4.72))
+    fig.patch.set_facecolor("#FFFFFF")
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
-    ax.set_xlim(0.2, 99.8)
-    ax.set_ylim(-6.6, 127.6)
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 156)
     ax.axis("off")
 
-    pd_pil = Image.open(PD_FRAME).convert("RGB")
-    cc_pil = Image.open(CC_FRAME).convert("RGB")
-    pd_arr = np.asarray(pd_pil.resize((pd_pil.width * 6, pd_pil.height * 6), Image.Resampling.NEAREST))
-    cc_arr = np.asarray(cc_pil.resize((cc_pil.width * 10, cc_pil.height * 10), Image.Resampling.NEAREST))
+    def pbox(x, y, w, h, fc="#FFFFFF", ec=hair, lw=0.65, ls="-", z=2):
+        ax.add_patch(Rectangle((x, y), w, h, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z))
 
-    xL, wC = 0.8, 98.4
-    xR = xL + wC
+    # -------------------------------------------------------------------------
+    # (a) Real CC frame + Verbatim Loop & EN/ZH Log Excerpts (y=107..155)
+    # -------------------------------------------------------------------------
+    ax.text(1.0, 153.5, "(a) Real game frame & verbatim log excerpts",
+            fontsize=6.45, fontweight="bold", color=ink, va="center")
 
-    def rbox(x, y, w, h, fc, ec, lw=0.90, shadow=False, z=2, ls="-", hatch=None):
-        if shadow:
-            sh = Rectangle((x + 0.7, y - 0.7), w, h, facecolor=SHADOW_WARM, edgecolor="none", zorder=z - 0.5)
-            sh._is_hard_shadow = True
-            ax.add_patch(sh)
-        ax.add_patch(FancyBboxPatch(
-            (x, y), w, h,
-            boxstyle="square,pad=0",
-            facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, hatch=hatch, zorder=z,
-        ))
+    # Left: Real CC ep-0063 frame
+    pbox(1.0, 108.5, 34.5, 42.0, fc="#FFFFFF", ec=hair, lw=0.65, z=2)
+    pbox(2.2, 117.0, 32.1, 29.8, fc="#000000", ec=ink, lw=0.60, z=3)
+    ax.imshow(cc_ep63_frame, extent=[2.35, 34.15, 117.15, 146.65], aspect="auto", interpolation="nearest", zorder=4)
+    ax.text(33.7, 146.1, "t=100", fontsize=4.2, fontweight="bold", color="white", ha="right", va="top",
+            bbox={"facecolor": COOP_COL, "edgecolor": "none", "boxstyle": "square,pad=0.09"}, zorder=5)
+    _place_logo(ax, EXT_DIR / "deepmind.png", 4.6, 112.6, zoom=0.0110, z=6)
+    ax.text(7.5, 112.6, "Melting Pot CC\n(ep-0063)", fontsize=4.45, fontweight="bold", color=ink,
+            va="center", linespacing=1.15, zorder=5)
 
-    # (a) Language & compute factors
-    ax.text(xL, 125.0, "(a) Language & compute factors", fontsize=8.1 * fs, fontweight="bold", color=INK, va="center")
-    rbox(xL, 88.2, wC, 34.0, PANEL_BG, INK, lw=0.95, shadow=False, z=1)
-    rbox(xL, 88.2, 2.0, 34.0, prompt_col, "none", lw=0, z=2)
+    # Right: Dual verbatim requests.jsonl card (Loop cap + EN vs ZH verbosity)
+    pbox(37.2, 108.5, 61.8, 42.0, fc=log_bg, ec=hair, lw=0.65, z=2)
 
-    ax.text(28.5, 119.7, "Prompt tokens", fontsize=6.0 * fs, fontweight="bold", color=prompt_col, ha="center", va="center", zorder=3)
-    ax.text(59.0, 119.7, "Generated tokens", fontsize=6.0 * fs, fontweight="bold", color=energy_col, ha="center", va="center", zorder=3)
+    # Top half of card: Q-4B loop vs G-E4B concise (ep-0063 call 7)
+    _place_logo(ax, EXT_DIR / "qwen.png", 40.0, 147.6, zoom=0.0102, z=6)
+    ax.text(42.7, 147.6, "Q-4B · ep-0063 call 7 (loop cap)", fontsize=4.65, fontweight="bold", color=B_SIG, va="center", zorder=5)
+    ax.plot([38.4, 97.8], [145.1, 145.1], color=hair, lw=0.50, zorder=3)
+    ax.text(38.9, 142.3, "3. move_to((6,2),(5,4)) -> FAILS", fontsize=4.40, family="monospace", fontweight="bold", color=B_SIG, va="center", zorder=5)
+    ax.text(38.9, 138.4, "3. move_to((6,2),(6,4 [8,000 tok]", fontsize=4.40, family="monospace", fontweight="bold", color=B_SIG, va="center", zorder=5)
+    _place_logo(ax, EXT_DIR / "gemma.png", 40.0, 134.1, zoom=0.0102, z=6)
+    ax.text(42.7, 134.1, "G-E4B (same seed): 373 tok · stop", fontsize=4.55, fontweight="bold", color=B_GEMMA, va="center", zorder=5)
 
-    tw, tg = 2.60, 0.72
-    sep_x = 41.2
-    for idx, (code, n_in, n_out, note) in enumerate((
-        ("EN", 4, 4, "baseline"),
-        ("NL/AR", 6, 4, "longer prompt"),
-    )):
-        ry = 114.7 - idx * 4.9
-        ax.text(xL + 3.4, ry, code, fontsize=6.1 * fs, fontweight="bold", color=INK, va="center", zorder=3)
-        for k in range(n_in):
-            ax.add_patch(Rectangle((19.2 + k * (tw + tg), ry - 1.2), tw, 2.4, facecolor=prompt_col, edgecolor=INK, lw=0.48, zorder=3))
-        ax.plot([sep_x, sep_x], [ry - 1.5, ry + 1.5], color="#9CA3AF", lw=0.75, zorder=2.5)
-        for k in range(n_out):
-            ax.add_patch(Rectangle((43.4 + k * (tw + tg), ry - 1.2), tw, 2.4, facecolor="#B0B7C0", edgecolor=INK, lw=0.48, zorder=3))
-        ax.text(xR - 2.2, ry, note, fontsize=5.6 * fs, color=muted_col, ha="right", va="center", zorder=3)
+    # Divider between Loop log & EN/ZH log
+    ax.plot([38.2, 98.0], [130.6, 130.6], color=hair, lw=0.65, zorder=3)
 
-    rbox(xL + 2.8, 97.4, wC - 4.6, 9.0, energy_tint, INK, lw=0.75, z=2.5)
-    ry_zh = 101.9
-    ax.text(xL + 4.2, ry_zh, "ZH", fontsize=6.5 * fs, fontweight="bold", color=energy_col, va="center", zorder=4)
-    for k in range(4):
-        ax.add_patch(Rectangle((19.2 + k * (tw + tg), ry_zh - 1.4), tw, 2.8, facecolor=prompt_col, edgecolor=INK, lw=0.55, zorder=4))
-    ax.plot([sep_x, sep_x], [ry_zh - 2.3, ry_zh + 2.3], color=INK, lw=0.8, ls="--", zorder=3.5)
-    for k in range(7):
-        ax.add_patch(Rectangle((43.4 + k * (tw + tg), ry_zh - 1.4), tw, 2.8, facecolor=energy_col, edgecolor=INK, lw=0.55, hatch="////", zorder=4))
-    ax.text(xR - 2.8, ry_zh, "longer output", fontsize=5.8 * fs, fontweight="bold", color=energy_col, ha="right", va="center", zorder=4)
+    # Bottom half of card: Matched-seed EN vs ZH verbosity (Gemma 4 12B call 0)
+    ax.text(38.9, 127.6, "Matched EN vs. ZH (G-12B · call 0)", fontsize=4.65, fontweight="bold", color=ink, va="center", zorder=5)
+    ax.text(38.9, 123.5, "EN (779p->138g):", fontsize=4.35, fontweight="bold", color=muted, va="center", zorder=5)
+    ax.text(59.4, 123.5, "\"High-level strategy: I will...\"", fontsize=4.25, style="italic", color=muted, va="center", zorder=5)
+    ax.text(38.9, 118.8, "ZH (745p->292g, 2.1×):", fontsize=4.35, fontweight="bold", color=B_SIG, va="center", zorder=5)
+    if CJK_FONT_PATH.exists():
+        cjk_fp = FontProperties(fname=str(CJK_FONT_PATH), size=4.65)
+        ax.text(38.9, 114.2, "高级策略：我的首要目标是与搭档协作", fontproperties=cjk_fp, color=B_SIG, va="center", zorder=5)
+        ax.text(76.2, 114.2, "...", fontsize=4.65, fontweight="bold", color=B_SIG, ha="left", va="center", zorder=5)
+    else:
+        ax.text(38.9, 114.2, "[292 Chinese output tokens]", fontsize=4.35, color=B_SIG, va="center", zorder=5)
+    ax.text(38.9, 110.4, "Shorter prompt, 2.1× output tokens", fontsize=4.25, color=muted, va="center", zorder=5)
 
-    pill_w = (wC - 6.6) / 2.0
-    rbox(xL + 2.8, 89.9, pill_w, 5.6, neutral_bg, INK, lw=0.78, z=3)
-    ax.text(xL + 2.8 + pill_w / 2, 92.7, "Model size: small to large", fontsize=5.85 * fs, fontweight="bold", color=INK, ha="center", va="center", zorder=4)
-    rbox(xL + 4.8 + pill_w, 89.9, pill_w, 5.6, neutral_bg, INK, lw=0.78, z=3)
-    ax.text(xL + 4.8 + 1.5 * pill_w, 92.7, "Explicit reasoning: off vs. on", fontsize=5.85 * fs, fontweight="bold", color=INK, ha="center", va="center", zorder=4)
+    # -------------------------------------------------------------------------
+    # (b) Real 1 Hz NVML Cumulative Wh Trace (y=46..103)
+    # -------------------------------------------------------------------------
+    ax.text(1.0, 103.8, "(b) Real 1 Hz NVML GPU energy trace (matched-seed CC)",
+            fontsize=6.45, fontweight="bold", color=ink, va="center")
+    _place_logo(ax, EXT_DIR / "nvidia.png", 96.0, 103.8, zoom=0.0120, z=6)
 
-    rbox(17.5, 81.8, 65.0, 4.5, prompt_tint, INK, lw=0.80, z=5)
-    ax.text(50.0, 84.05, "Repeated multi-turn interaction", fontsize=6.2 * fs, fontweight="bold", color=prompt_col, ha="center", va="center", zorder=6)
-    ax.add_patch(FancyArrowPatch(
-        (50.0, 81.6), (50.0, 78.2),
-        arrowstyle="-|>,head_length=4.8,head_width=1.55",
-        color=INK, lw=1.2, zorder=4,
-    ))
+    ax_nvml = fig.add_axes([0.165, 0.340, 0.815, 0.305], zorder=5)
+    ax_nvml.set_facecolor("#FFFFFF")
+    ax_nvml.grid(True, axis="y", color="#EFEFEF", lw=0.55, zorder=0)
+    ax_nvml.set_axisbelow(True)
 
-    # (b) Multi-agent loop & hardware energy
-    ax.text(xL, 76.2, "(b) Multi-agent loop & hardware energy", fontsize=8.1 * fs, fontweight="bold", color=INK, va="center")
-    rbox(xL, 39.2, wC, 34.4, PANEL_BG, INK, lw=0.95, shadow=False, z=1)
-
-    rbox(xL + 1.8, 55.0, 27.6, 16.6, prompt_tint, INK, lw=0.78, z=3)
-    rbox(xL + 1.8, 67.1, 27.6, 4.5, prompt_col, INK, lw=0.75, z=4)
-    ax.text(xL + 15.6, 69.35, "Focal LLM", fontsize=6.1 * fs, fontweight="bold", color="white", ha="center", va="center", zorder=5)
-    rbox(xL + 3.2, 62.4, 24.8, 3.4, "#FFFFFF", INK, lw=0.60, z=4.5)
-    ax.text(xL + 15.6, 64.1, "Memory + ToM", fontsize=5.3 * fs, fontweight="bold", color=prompt_col, ha="center", va="center", zorder=5)
-    rbox(xL + 3.2, 58.3, 24.8, 3.4, "#FFFFFF", INK, lw=0.60, z=4.5)
-    ax.text(xL + 15.6, 60.0, "Subgoal + Plan", fontsize=5.3 * fs, fontweight="bold", color=INK, ha="center", va="center", zorder=5)
-    ax.text(xL + 15.6, 56.5, "Hypothetical Minds", fontsize=5.0 * fs, style="italic", color=muted_col, ha="center", va="center", zorder=5)
-
-    rbox(34.2, 54.4, 31.6, 17.8, "#FFFFFF", INK, lw=0.92, z=3)
-    rbox(34.2, 67.7, 31.6, 4.5, neutral_hdr, INK, lw=0.8, z=4)
-    ax.text(50.0, 69.95, "Shared world", fontsize=6.1 * fs, fontweight="bold", color="white", ha="center", va="center", zorder=5)
-    place_specimen_in_axes(ax, pd_arr, 35.6, 58.5, 13.6, 8.2, bg_hex="#000000", frame_lw=0.7, shadow_dx=0.0, shadow_dy=0.0, shadow_color=SHADOW_WARM, interp="nearest", zorder=4.5, pad_frac=0.0)
-    place_specimen_in_axes(ax, cc_arr, 50.8, 58.5, 13.6, 8.2, bg_hex="#000000", frame_lw=0.7, shadow_dx=0.0, shadow_dy=0.0, shadow_color=SHADOW_WARM, interp="nearest", zorder=4.5, pad_frac=0.0)
-    ax.text(42.4, 56.3, "Mixed (PD)", fontsize=4.8 * fs, fontweight="bold", color=INK, ha="center", va="center", zorder=5)
-    ax.text(57.6, 56.3, "Common (CC)", fontsize=4.8 * fs, fontweight="bold", color=coop_col, ha="center", va="center", zorder=5)
-
-    rbox(xR - 29.4, 55.0, 27.6, 16.6, neutral_bg, INK, lw=0.85, z=3)
-    rbox(xR - 29.4, 67.1, 27.6, 4.5, neutral_hdr, INK, lw=0.8, z=4)
-    ax.text(xR - 15.6, 69.35, "Partner", fontsize=6.1 * fs, fontweight="bold", color="white", ha="center", va="center", zorder=5)
-    ax.text(xR - 15.6, 61.2, "Fixed\nco-player\n(300 steps)", fontsize=5.65 * fs, color=INK, ha="center", va="center", linespacing=1.22, zorder=5)
-
-    for x0, x1 in ((xL + 29.5, 34.1), (65.9, xR - 29.5)):
-        ax.add_patch(FancyArrowPatch((x0, 64.5), (x1, 64.5), arrowstyle="-|>,head_length=3.8,head_width=1.25", color=prompt_col, lw=0.95, zorder=5))
-        ax.add_patch(FancyArrowPatch((x1, 59.5), (x0, 59.5), arrowstyle="-|>,head_length=3.8,head_width=1.25", color=neutral_hdr, lw=0.95, zorder=5))
-
-    rbox(xL + 1.8, 41.0, 55.8, 11.8, "#FFFFFF", INK, lw=0.78, z=3)
-    draw_engraved_gpu_schematic(ax, xL + 3.0, 42.1, 21.6, 9.6, qwen_col=prompt_col, qwen_tint=prompt_tint, gemma_tint=neutral_bg, accent_sig=energy_col, show_wave=False, zorder=4.2)
-    ax.text(xL + 26.2, 50.8, "GPU energy", fontsize=5.65 * fs, fontweight="bold", color=energy_col, va="center", zorder=4)
-    ax.text(xL + 56.4, 50.8, "NVML · Wh", fontsize=5.15 * fs, color=muted_col, ha="right", va="center", zorder=4)
-
-    ts = np.linspace(0, 1, 160)
-    pw = np.clip(
-        0.16
-        + 0.72 * np.exp(-((ts - 0.16) / 0.068) ** 6)
-        + 0.76 * np.exp(-((ts - 0.48) / 0.098) ** 6)
-        + 0.70 * np.exp(-((ts - 0.80) / 0.105) ** 6),
-        0.14, 0.90,
-    )
-    wxs = (xL + 26.4) + ts * 29.6
-    wys = 42.2 + pw * 6.3
-    ax.fill_between(wxs, 42.1, wys, facecolor=energy_col, alpha=0.22, hatch="////", edgecolor=energy_col, lw=0.35, zorder=3.5)
-    ax.plot(wxs, wys, color=energy_col, lw=1.05, zorder=4)
-    ax.plot([xL + 26.4, xL + 56.0], [42.1, 42.1], color=INK, lw=0.65, zorder=3.8)
-    ax.plot([xL + 24.6, xL + 26.4], [44.8, 44.8], color=energy_col, lw=1.0, ls="--", zorder=4.5)
-
-    rbox(xL + 59.4, 41.0, wC - 61.2, 11.8, coop_tint, INK, lw=0.82, z=3)
-    rbox(xL + 59.4, 41.0, 1.8, 11.8, coop_col, "none", lw=0, z=4)
-    cx_out = xL + 59.4 + (wC - 61.2) / 2.0 + 0.6
-    ax.text(cx_out, 50.0, "Outcomes", fontsize=5.95 * fs, fontweight="bold", color=coop_col, ha="center", va="center", zorder=4)
-    ax.text(cx_out, 44.8, "Collective return\nFocal coop. share", fontsize=5.4 * fs, color=INK, ha="center", va="center", linespacing=1.22, zorder=4)
-
-    ax.add_patch(FancyArrowPatch(
-        (50.0, 38.8), (50.0, 35.0),
-        arrowstyle="-|>,head_length=4.8,head_width=1.55",
-        color=energy_col, lw=1.25, zorder=4,
-    ))
-
-    # (c) Central problem
-    ax.text(xL, 33.2, "(c) Central problem", fontsize=8.1 * fs, fontweight="bold", color=INK, va="center")
-    rbox(xL, 1.4, wC, 29.2, PANEL_BG, INK, lw=0.95, shadow=False, z=1)
-    rbox(xL, 25.0, wC, 5.6, energy_col, INK, lw=0.85, z=2)
-    ax.text(50.0, 27.8, "Cost–outcome decoupling across multi-turn episodes", fontsize=6.15 * fs, fontweight="bold", color="white", ha="center", va="center", zorder=3)
-
-    ax.text(24.5, 22.8, "GPU energy rises (real ratios)", fontsize=5.55 * fs, fontweight="bold", color=energy_col, ha="center", va="center", zorder=3)
-    lx0, lx1 = 18.6, 38.6
-    max_mult = 4.0
-
-    def lscale(val):
-        return lx0 + (val / max_mult) * (lx1 - lx0)
-
-    ax.plot([lscale(1.0), lscale(1.0)], [10.0, 20.8], color=INK, lw=0.75, ls="--", zorder=2.5)
-    ax.plot([lx0, lx0], [10.0, 20.8], color=INK, lw=0.75, zorder=2.5)
-    ax.text(lscale(1.0), 8.6, "1×", fontsize=5.0 * fs, color=muted_col, ha="center", va="center", zorder=3)
-
-    energy_rows = [
-        ("ZH / EN", zh_ratio, f"{zh_ratio:.2f}×*", 0.65),
-        ("4B/27B CC", loop_ratio, f"{loop_ratio:.1f}×", 0.80),
-        ("Reason.", reas_max, f"{reas_min:.1f}–{reas_max:.1f}×*", 0.95),
+    specs = [
+        ("v2-collection-qwen3.5-4b",  "qwen3.5-4b",  B_SIG,   "-",  1.85, "o"),
+        ("v2-collection-qwen3.5-27b", "qwen3.5-27b", B_QWEN,  "-",  1.55, "o"),
+        ("v2-collection-gemma4-31b",  "gemma4-31b",  B_GEMMA, "-",  1.55, "s"),
+        ("v2-collection-gemma4-e4b",  "gemma4-e4b",  B_GEMMA, "--", 1.35, "s"),
     ]
-    for idx, (lbl, val, txt, alp) in enumerate(energy_rows):
-        ry = 19.0 - idx * 3.7
-        ax.text(lx0 - 0.9, ry, lbl, fontsize=4.95 * fs, fontweight="bold", color=INK, ha="right", va="center", zorder=3)
-        bw = lscale(val) - lx0
-        ax.add_patch(Rectangle(
-            (lx0, ry - 1.15), bw, 2.3,
-            facecolor=energy_col, alpha=alp, edgecolor=INK, lw=0.55, hatch="////", zorder=3,
-        ))
-        if lbl == "Reason.":
-            ax.plot([lscale(reas_min), lscale(reas_min)], [ry - 1.15, ry + 1.15], color="white", lw=1.1, zorder=4)
-        ax.text(lscale(val) + 0.7, ry, txt, fontsize=4.85 * fs, fontweight="bold", color=energy_col, ha="left", va="center", zorder=4)
+    ann_cfg = {
+        "qwen3.5-4b":  (53.0, 354.0, "right", "Q-4B (loops)\n369 Wh · score 400"),
+        "qwen3.5-27b": (37.5, 256.0, "right", "Q-27B (6.8× larger)\n206 Wh · score 480"),
+        "gemma4-31b":  (28.0, 102.0, "left",  "G-31B: 48 Wh (score 440)"),
+        "gemma4-e4b":  (28.0,  42.0, "left",  "G-E4B: 26 Wh (score 400)"),
+    }
+    for alloc, mkey, col, ls, lw, mk in specs:
+        t_min, _, wh = _load_nvml_series(alloc, "episode-0063")
+        if len(t_min) > 220:
+            idx = np.unique(np.append(np.linspace(0, len(t_min) - 1, 220, dtype=int), len(t_min) - 1))
+            t_min, wh = t_min[idx], wh[idx]
+        ax_nvml.plot(t_min, wh, color=col, lw=lw, ls=ls, zorder=4)
+        ax_nvml.scatter(t_min[-1], wh[-1], marker=mk, s=24, facecolors=col, edgecolors=ink, linewidths=0.75, zorder=5)
+        tx, ty, ha, txt = ann_cfg[mkey]
+        ax_nvml.annotate(
+            txt, xy=(t_min[-1], wh[-1]), xytext=(tx, ty),
+            fontsize=5.45, fontweight="bold", color=col, ha=ha, va="center",
+            arrowprops={"arrowstyle": "-", "color": col, "lw": 0.70, "alpha": 0.85, "shrinkA": 1.5, "shrinkB": 3.5},
+            path_effects=halo, zorder=6,
+        )
 
-    ax.text(55.4, 15.6, r"$\neq$", fontsize=13.5 * fs, fontweight="bold", color=INK, ha="center", va="center", zorder=4)
+    ax_nvml.plot([7.2, 76.5], [26.0, 26.0], color=B_GEMMA, lw=0.65, ls=":", alpha=0.65, zorder=2.5)
+    ax_nvml.annotate("", xy=(76.5, 358), xytext=(76.5, 28),
+                     arrowprops={"arrowstyle": "<->", "color": B_SIG, "lw": 0.85, "ls": "--"}, zorder=3.5)
+    ax_nvml.text(74.0, 186, "14× Wh\nsame score\n(400)", fontsize=5.25, fontweight="bold", color=B_SIG,
+                 ha="right", va="center",
+                 bbox={"facecolor": "#FFFFFF", "edgecolor": B_SIG, "lw": 0.65, "boxstyle": "square,pad=0.18"},
+                 zorder=6)
 
-    ax.text(78.2, 22.8, "Cooperation stays flat (PD)", fontsize=5.55 * fs, fontweight="bold", color=coop_col, ha="center", va="center", zorder=3)
-    rx0, rx1 = 68.0, 93.4
+    ax_nvml.set_xlim(0, 82)
+    ax_nvml.set_ylim(0, 412)
+    ax_nvml.set_xticks([0, 20, 40, 60, 80])
+    ax_nvml.set_yticks([0, 100, 200, 300, 400])
+    ax_nvml.tick_params(axis="both", labelsize=6.0, length=2.5, pad=2.0)
+    ax_nvml.set_xlabel("Episode wall time (min), matched-seed CC", fontsize=6.3, fontweight="bold", labelpad=2.0)
+    ax_nvml.set_ylabel("Cumulative GPU energy (Wh)", fontsize=6.3, fontweight="bold", labelpad=2.0)
+    ax_nvml.spines["top"].set_visible(False)
+    ax_nvml.spines["right"].set_visible(False)
+    ax_nvml.spines["left"].set_linewidth(0.90)
+    ax_nvml.spines["bottom"].set_linewidth(0.90)
 
-    def rscale(val):
-        return rx0 + (val / 0.70) * (rx1 - rx0)
+    # -------------------------------------------------------------------------
+    # (c) Real Empirical Summary from episodes.csv & rq1_language.csv (y=2..41)
+    # -------------------------------------------------------------------------
+    ax.text(1.0, 39.8, "(c) Language energy & PD cooperation (n=421 episodes)",
+            fontsize=6.45, fontweight="bold", color=ink, va="center")
 
-    ax.plot([rx0, rx0], [13.2, 20.8], color=INK, lw=0.75, zorder=2.5)
-    for idx, (lbl, val, txt) in enumerate((
-        ("Off", coop_off, f"{coop_off:.2f}"),
-        ("On", coop_on, f"{coop_on:.2f} (n.s.)"),
-    )):
-        ry = 18.7 - idx * 3.8
-        ax.text(rx0 - 1.0, ry, lbl, fontsize=5.15 * fs, fontweight="bold", color=INK, ha="right", va="center", zorder=3)
-        bw = rscale(val) - rx0
-        ax.add_patch(Rectangle(
-            (rx0, ry - 1.15), bw, 2.3,
-            facecolor=coop_col, alpha=0.85 if idx == 0 else 0.55, edgecolor=INK, lw=0.55, hatch="\\\\\\\\" if idx == 1 else None, zorder=3,
-        ))
-        ax.text(rscale(val) + 0.8, ry, txt, fontsize=4.95 * fs, fontweight="bold", color=coop_col, ha="left", va="center", zorder=4)
+    ax_lang = fig.add_axes([0.105, 0.064, 0.505, 0.168], zorder=5)
+    ax_lang.set_facecolor("#FFFFFF")
+    ax_lang.axvline(0, color=ink, lw=0.75, zorder=2)
+    ax_lang.grid(True, axis="x", color="#EFEFEF", lw=0.50, zorder=0)
+    ax_lang.set_axisbelow(True)
 
-    rbox(61.8, 7.6, xR - 63.6, 4.2, coop_tint, coop_col, lw=0.65, z=3)
-    rho_str = f"{within_rho:.3f}".replace("-", "\u2212")
-    ax.text(61.8 + (xR - 63.6) / 2, 9.7, f"Within-cell ρ = {rho_str}", fontsize=5.0 * fs, fontweight="bold", color=coop_col, ha="center", va="center", zorder=4)
-
-    ax.plot([xL + 2.0, xR - 2.0], [6.0, 6.0], color="#D1D5DB", lw=0.65, zorder=2.5)
-    ax.text(
-        50.0, 3.6,
-        "Higher GPU energy does not raise cooperation; stratify audits by model.",
-        fontsize=4.9 * fs, fontweight="bold", color=muted_col, ha="center", va="center", zorder=3,
-    )
-
-    rbox(xL, -5.8, wC, 5.4, "#FFFFFF", INK, lw=0.72, shadow=False, z=3)
-    ax.text(xL + 1.8, -3.1, "Key:", fontsize=5.15 * fs, fontweight="bold", color=INK, va="center", zorder=4)
-    for kx, kcol, klbl in (
-        (11.6, prompt_col, "Prompt tokens"),
-        (37.2, energy_col, "Output / GPU energy"),
-        (71.4, coop_col, "Coop. outcomes"),
+    bh = 0.32
+    y_ar, y_zh = 1.0, 0.0
+    ax_lang.barh(y_ar + 0.18, ar["p_pct"], height=bh, color="#CBD5E1", edgecolor=ink, lw=0.60, zorder=3)
+    ax_lang.barh(y_ar - 0.18, ar["e_pct"], height=bh, color=frame_c, edgecolor=ink, lw=0.60, zorder=3)
+    ax_lang.barh(y_zh + 0.18, zh["p_pct"], height=bh, color="#CBD5E1", edgecolor=ink, lw=0.60, zorder=3)
+    ax_lang.barh(y_zh - 0.18, zh["e_pct"], height=bh, color=B_SIG, edgecolor=ink, lw=0.60, zorder=3)
+    for yv, val, lo, hi in (
+        (y_ar + 0.18, ar["p_pct"], ar["p_lo"], ar["p_hi"]),
+        (y_ar - 0.18, ar["e_pct"], ar["e_lo"], ar["e_hi"]),
+        (y_zh + 0.18, zh["p_pct"], zh["p_lo"], zh["p_hi"]),
+        (y_zh - 0.18, zh["e_pct"], zh["e_lo"], zh["e_hi"]),
     ):
-        ax.add_patch(Rectangle((kx, -4.2), 2.4, 2.2, facecolor=kcol, edgecolor=INK, lw=0.48, zorder=4))
-        ax.text(kx + 3.1, -3.1, klbl, fontsize=4.95 * fs, fontweight="bold", color=INK, va="center", zorder=4)
+        ax_lang.errorbar(val, yv, xerr=[[val - lo], [hi - val]], fmt="none", ecolor=ink, elinewidth=0.70, capsize=1.5, zorder=4)
+
+    ax_lang.text(ar["p_hi"] + 1.5, y_ar + 0.18, "+24% prompt", fontsize=4.85, fontweight="bold", color=muted, va="center")
+    ax_lang.text(ar["e_hi"] + 1.5, y_ar - 0.18, "+4% Wh (n.s.)", fontsize=4.85, color=muted, va="center")
+    ax_lang.text(zh["p_hi"] + 1.5, y_zh + 0.18, "+1% prompt", fontsize=4.85, fontweight="bold", color=muted, va="center")
+    ax_lang.text(zh["e_hi"] + 1.5, y_zh - 0.18, "+20%* Wh", fontsize=5.05, fontweight="bold", color=B_SIG, va="center")
+
+    ax_lang.set_yticks([y_zh, y_ar])
+    ax_lang.set_yticklabels(["ZH", "AR"], fontsize=6.0, fontweight="bold")
+    ax_lang.set_xlim(-9, 62)
+    ax_lang.set_xticks([0, 20, 40])
+    ax_lang.set_xticklabels(["0%", "+20%", "+40%"], fontsize=5.4)
+    ax_lang.tick_params(axis="both", length=2.0, pad=1.5)
+    ax_lang.set_xlabel("Change vs. English (95% CI)", fontsize=5.4, fontweight="bold", labelpad=1.5)
+    ax_lang.spines["top"].set_visible(False)
+    ax_lang.spines["right"].set_visible(False)
+    ax_lang.spines["left"].set_linewidth(0.80)
+    ax_lang.spines["bottom"].set_linewidth(0.80)
+
+    # Right data card: PD cooperation share (real data from episodes.csv)
+    pbox(64.5, 4.5, 34.5, 31.8, fc="#FFFFFF", ec=hair, lw=0.65, z=2)
+    ax.text(66.5, 33.4, "PD coop. share", fontsize=5.4, fontweight="bold", color=COOP_COL, va="center", zorder=4)
+    ax.text(66.5, 29.8, "(n=211 PD runs)", fontsize=4.6, color=muted, va="center", zorder=4)
+
+    ax.text(66.5, 23.6, "Off", fontsize=5.1, fontweight="bold", color=ink, va="center", zorder=4)
+    pbox(73.0, 21.8, 19.0 * coop_off, 3.6, fc=COOP_COL, ec=ink, lw=0.55, z=3)
+    ax.text(73.0 + 19.0 * coop_off + 1.4, 23.6, f"{coop_off:.2f}", fontsize=5.2, fontweight="bold", color=COOP_COL, va="center", zorder=4)
+
+    ax.text(66.5, 17.6, "On", fontsize=5.1, fontweight="bold", color=muted, va="center", zorder=4)
+    pbox(73.0, 15.8, 19.0 * coop_on, 3.6, fc="#CBD5E1", ec=ink, lw=0.55, z=3)
+    ax.text(73.0 + 19.0 * coop_on + 1.4, 17.6, f"{coop_on:.2f} n.s.", fontsize=4.9, color=muted, va="center", zorder=4)
+
+    ax.plot([66.5, 97.0], [12.4, 12.4], color=hair, lw=0.55, zorder=3)
+    w_rho_s = f"{within_rho:.3f}".replace("-", "\u2212")
+    p_rho_s = f"{pooled_rho:.2f}".replace("-", "\u2212")
+    ax.text(81.75, 8.6, f"Within-cell ρ = {w_rho_s}\n(pooled flips to {p_rho_s})",
+            fontsize=4.75, fontweight="bold", color=ink, ha="center", va="center", linespacing=1.22, zorder=4)
 
     save(fig, "fig_v2_intro_problem", add_outer_frame=False, bold_axes=False)
 
@@ -1016,7 +1035,7 @@ def make_fig_v2_heuristics(
         y_p = y_pos[i] + bar_h / 2 + 0.02
         y_e = y_pos[i] - bar_h / 2 - 0.02
 
-        ax_a.barh(y_p, p_pct, height=bar_h, color=prompt_fill, edgecolor=INK, lw=0.85, hatch="////", zorder=2)
+        ax_a.barh(y_p, p_pct, height=bar_h, color="#CBD5E1", edgecolor=INK, lw=0.85, zorder=2)
         ax_a.errorbar(p_pct, y_p, xerr=[[max(0, p_pct - p_lo)], [max(0, p_hi - p_pct)]], fmt="none", ecolor=INK, elinewidth=0.9, capsize=1.8, zorder=3)
         ax_a.text(max(p_pct, p_hi) + 1.5, y_p, f"+{p_pct:.0f}% prompt", va="center", ha="left", fontsize=6.6, color=B_MUTED, fontweight="bold")
 
@@ -1047,8 +1066,7 @@ def make_fig_v2_heuristics(
         lo = float(cc_off.loc[m, "ci_low"])
         hi = float(cc_off.loc[m, "ci_high"])
         col = B_SIG if m == "qwen3.5-4b" else (B_QWEN if m.startswith("qwen") else B_GEMMA)
-        hatch = "///" if m == "qwen3.5-4b" else None
-        ax_b.barh(y, wh, height=0.66, color=col, edgecolor=INK, lw=0.85, hatch=hatch, alpha=0.92 if m != "qwen3.5-4b" else 0.88, zorder=2)
+        ax_b.barh(y, wh, height=0.66, color=col, edgecolor=INK, lw=0.85, alpha=0.93, zorder=2)
         ax_b.errorbar(wh, y, xerr=[[wh - lo], [hi - wh]], fmt="none", ecolor=INK, elinewidth=0.9, capsize=1.8, zorder=3)
         txt = f"{wh:.0f} (loops)" if m == "qwen3.5-4b" else f"{wh:.0f}"
         ax_b.text(hi + 8, y, txt, va="center", ha="left", fontsize=6.7, fontweight="bold", color=col)
@@ -1127,15 +1145,16 @@ def make_fig_v2_heuristics(
 
     fig.align_ylabels([ax_a, ax_b, ax_c1])
     leg_top = [
-        Line2D([0], [0], marker="o", color=B_QWEN, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.3, lw=1.4, label="Qwen3.5"),
-        Line2D([0], [0], marker="s", color=B_GEMMA, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.3, lw=1.4, label="Gemma 4"),
+        Line2D([0], [0], marker="o", color=B_QWEN, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.2, lw=1.4, label="Qwen3.5"),
+        Line2D([0], [0], marker="s", color=B_GEMMA, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.2, lw=1.4, label="Gemma 4"),
         Patch(facecolor=B_SIG, edgecolor=INK, lw=0.75, label="Anomaly"),
-        Line2D([0], [0], marker="o", color=B_MUTED, markerfacecolor="white", markeredgecolor=B_MUTED, markeredgewidth=1.0, markersize=4.0, lw=0, label="n.s."),
+        Patch(facecolor="#CBD5E1", edgecolor=INK, lw=0.75, label="Prompt"),
+        Line2D([0], [0], marker="o", color=B_MUTED, markerfacecolor="white", markeredgecolor=B_MUTED, markeredgewidth=1.0, markersize=3.9, lw=0, label="n.s."),
     ]
     fig.legend(
-        handles=leg_top, loc="outside upper center", ncol=4, frameon=True,
-        handlelength=1.0, handletextpad=0.3, columnspacing=0.62, borderpad=0.28,
-        fontsize=6.5,
+        handles=leg_top, loc="outside upper center", ncol=5, frameon=True,
+        handlelength=0.9, handletextpad=0.25, columnspacing=0.48, borderpad=0.26,
+        fontsize=6.2,
     )
 
     apply_tactile_collage_finish(fig, add_outer_frame=False, bold_axes=True)
@@ -1986,7 +2005,7 @@ def make_fig_v2_ratios(rq1: pd.DataFrame, rq2: pd.DataFrame) -> None:
         ax_e.plot(xs, ys, color=fcol, lw=1.35, ls=":", alpha=0.85, zorder=2.5)
 
     size_lbl = {
-        "qwen3.5-4b": "4B", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
+        "qwen3.5-4b": "4B CC", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
         "gemma4-e4b": "E4B", "gemma4-12b": "12B", "gemma4-31b": "31B",
     }
     offsets = {
@@ -2167,7 +2186,7 @@ def make_fig_v2_ratios_simpson(
         ax_b.plot(xs, ys, color=fcol, lw=1.05, ls=":", alpha=0.85, zorder=2.5)
 
     size_lbl = {
-        "qwen3.5-4b": "4B", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
+        "qwen3.5-4b": "4B CC", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
         "gemma4-e4b": "E4B", "gemma4-12b": "12B", "gemma4-31b": "31B",
     }
     offsets = {
@@ -2318,21 +2337,16 @@ def make_fig_v2_isoenergy(c: pd.DataFrame) -> None:
     gx_grid = np.geomspace(8.0, 900.0, 200)
     iso_levels = [20, 50, 100, 200, 500]
     size_lbl = {
-        "qwen3.5-4b": "4B", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
+        "qwen3.5-4b": "4B CC", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
         "gemma4-e4b": "E4B", "gemma4-12b": "12B", "gemma4-31b": "31B",
     }
 
     ax.set_facecolor(PANEL_BG)
-    # Neutral grey hatched corner zones (ZERO pink!)
-    y_low = 50.0 / gx_grid
-    ax.fill_between(gx_grid, 0.15, np.minimum(y_low, 4.5), facecolor="#F6F6F6", edgecolor="#C5C5C5", lw=0.35, hatch="\\\\\\\\", alpha=0.55, zorder=0.2)
-    y_hi = 300.0 / gx_grid
-    ax.fill_between(gx_grid, np.maximum(y_hi, 0.15), 4.5, facecolor="#F2F2F2", edgecolor="#9A9A9A", lw=0.35, hatch="////", alpha=0.45, zorder=0.2)
 
     for E_val in iso_levels:
         y_iso = E_val / gx_grid
         ax.plot(gx_grid, y_iso, color="#666666", lw=0.78, ls="--", alpha=0.78, zorder=1.0)
-        lx = E_val / 3.35 if E_val >= 50 else 23.0
+        lx = E_val / 3.35 if E_val >= 50 else 16.5
         lx = np.clip(lx, 15.0, 520.0)
         ly = E_val / lx
         if 0.24 <= ly <= 3.6:
@@ -2686,7 +2700,7 @@ def make_fig_v2_app_paired_rq2(c: pd.DataFrame, rq2: pd.DataFrame) -> None:
             ax.scatter(1.0 + x_shift, gm1, marker=mk, s=34 if game == "cc" else 24, facecolors=lcol, edgecolors=INK, linewidths=0.85, zorder=5.0)
 
         ratio_val = float(sub_rq2.loc[m, "ratio"])
-        bx, by, bha, bva = (0.04, 0.08, "left", "bottom") if m == "qwen3.5-27b" else (0.96, 0.93, "right", "top")
+        bx, by, bha, bva = (0.04, 0.93, "left", "top") if m == "qwen3.5-27b" else (0.96, 0.93, "right", "top")
         ax.text(
             bx, by, f"{ratio_val:.2f}×*",
             transform=ax.transAxes, ha=bha, va=bva,
@@ -2931,185 +2945,208 @@ def make_fig_v2_energy_outcomes(c: pd.DataFrame, rq3_as: pd.DataFrame) -> None:
 # Figure 5 (vector PDF counterpart to fig_system.tex, 6.2992 in)
 # ---------------------------------------------------------------------------
 def make_fig_v2_system() -> None:
-    """Consolidated Figure 2 (TEXT_W x 2.75 in): experimental pipeline with full stacked
-    multi-frame Melting Pot Cooperation Games embedded directly inside Stage 1."""
+    """Minimalist ACL Editorial Patchwork Figure 2 (TEXT_W x 2.94 in).
+
+    Pure white canvas with 0.65 pt neutral hairlines (zero dark ribbons, left-accent
+    stripes, or drop-shadows):
+      (1) Real Melting Pot 2.2 frame stacks (PD + CC) with official DeepMind mark.
+      (2) Original Hypothetical Minds architecture screenshot (Cross et al., 2025).
+      (3) Official vLLM/Qwen/Gemma/NVIDIA marks, real anonymized nvidia-smi readout
+          (69°C | 252W/300W | 44.0 GiB | 100%), and real 1 Hz NVML power trace P(t)
+          from episode-0063 (78–290 W, integral = 26.0 Wh).
+    """
+    ink = "#111827"
+    muted = "#4B5563"
+    hair = "#CBD5E1"
+    frame_c = CHROME_COL
+    log_bg = "#F8FAFC"
+    sig_tint_soft = "#FDF2F2"
+    halo = [pe.withStroke(linewidth=2.2, foreground="white")]
+
     def load_frame(folder: Path, fname: str, scale: int) -> np.ndarray:
         im = Image.open(folder / fname).convert("RGB")
         return np.asarray(im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST))
 
     pd_stack = [
-        ("t=0", load_frame(PD_FRAMES_DIR, "world_0.png", 6)),
+        ("t=0",   load_frame(PD_FRAMES_DIR, "world_0.png", 6)),
         ("t=100", load_frame(PD_FRAMES_DIR, "world_100.png", 6)),
         ("t=200", load_frame(PD_FRAMES_DIR, "world_200.png", 8)),
     ]
     cc_stack = [
-        ("t=0", load_frame(CC_FRAMES_DIR, "world_0.png", 10)),
+        ("t=0",   load_frame(CC_FRAMES_DIR, "world_0.png", 10)),
         ("t=100", load_frame(CC_FRAMES_DIR, "world_100.png", 10)),
         ("t=200", load_frame(CC_FRAMES_DIR, "world_200.png", 16)),
     ]
     hm_img = np.asarray(Image.open(HM_SPECIMEN).convert("RGB"))
+    t_min, w_trace, _ = _load_nvml_series("v2-collection-gemma4-e4b", "episode-0063")
 
-    fig = plt.figure(figsize=(TEXT_W, 2.75))
+    fig = plt.figure(figsize=(TEXT_W, 2.94))
+    fig.patch.set_facecolor("#FFFFFF")
     ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
     ax.set_xlim(0, 160)
-    ax.set_ylim(10.0, 79.8)
+    ax.set_ylim(0, 74.6)
     ax.axis("off")
 
-    def card(x, y, w, h, fc, ec, lw=0.95, shadow=True, z=2, ls="-"):
-        if shadow:
-            sh = Rectangle((x + 0.85, y - 0.85), w, h, facecolor=SHADOW_WARM, edgecolor="none", zorder=z - 0.5)
-            sh._is_hard_shadow = True
-            ax.add_patch(sh)
-        ax.add_patch(FancyBboxPatch(
-            (x, y), w, h,
-            boxstyle="square,pad=0",
-            facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z,
-        ))
+    def pbox(x, y, w, h, fc="#FFFFFF", ec=hair, lw=0.65, ls="-", z=2):
+        ax.add_patch(Rectangle((x, y), w, h, facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=z))
 
-    # Top experimental factor plates centered directly over Stages 1, 2, 3
-    pills = [
-        (3.0, 57.5, "2 Games × 3 shared-seed runs", CHROME_DARK, "#FFFFFF"),
-        (68.5, 48.5, "6 Languages: EN, AR, ES, FR, NL, ZH", COOP_COL, COOP_TINT),
-        (124.0, 33.5, "6 LLMs × Reasoning: off / on", CHROME_COL, "#FFFFFF"),
-    ]
-    for px, pw, txt, col, fc in pills:
-        card(px, 71.2, pw, 6.8, fc, INK, lw=0.95, shadow=True, z=3)
-        ax.add_patch(Rectangle((px, 71.2), 1.8, 6.8, facecolor=col, edgecolor="none", zorder=4))
-        ax.text(px + pw / 2 + 0.5, 74.6, txt, fontsize=6.05, fontweight="bold", color=col, ha="center", va="center", zorder=4)
+    # Top Factor Strip — clean pure white plates WITHOUT repeated mini-logos
+    pbox(2.0, 66.8, 53.5, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(28.75, 69.9, "2 Melting Pot games × 3 shared seeds",
+            fontsize=5.9, fontweight="bold", color=ink, ha="center", va="center", zorder=4)
 
-    # Dashed NVML measurement boundary in unified Energy/Alert crimson
-    card(1.5, 14.8, 157.0, 49.4, PANEL_BG, B_SIG, lw=1.20, shadow=False, z=1, ls="--")
-    card(3.0, 12.2, 154.0, 4.8, B_SIG, INK, lw=0.85, shadow=False, z=6)
+    pbox(63.2, 66.8, 42.6, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(84.5, 69.9, "6 Languages: EN · AR · ES · FR · NL · ZH",
+            fontsize=5.75, fontweight="bold", color=COOP_COL, ha="center", va="center", zorder=4)
+
+    pbox(113.5, 66.8, 44.0, 6.2, fc="#FFFFFF", ec=frame_c, lw=0.65, z=2)
+    ax.text(135.5, 69.9, "6 LLMs × Explicit reasoning (off / on)",
+            fontsize=5.8, fontweight="bold", color=ink, ha="center", va="center", zorder=4)
+
+    ak_down = {"arrowstyle": "-|>,head_length=4.0,head_width=1.4", "color": frame_c, "lw": 0.90, "zorder": 4}
+    for cx in (28.75, 84.5, 135.5):
+        ax.add_patch(FancyArrowPatch((cx, 66.6), (cx, 60.2), **ak_down))
+
+    # Dashed Crimson NVML Measurement Scope + white bottom label
+    pbox(1.0, 6.6, 158.0, 55.2, fc="#FFFFFF", ec=B_SIG, lw=0.95, ls="--", z=1)
+    pbox(22.0, 1.4, 116.0, 4.4, fc="#FFFFFF", ec=B_SIG, lw=0.75, z=6)
+    _place_logo(ax, EXT_DIR / "nvidia.png", 25.0, 3.6, zoom=0.0145, z=8)
     ax.text(
-        80.0, 14.6,
-        "NVML GPU ENERGY SCOPE: episode setup + gameplay (excl. server startup, idle gaps & reruns)",
-        fontsize=5.95, fontweight="bold", color="white", ha="center", va="center", zorder=7,
+        82.2, 3.6,
+        "NVML GPU energy scope: episode setup + gameplay (excludes server startup, idle gaps, and reruns)",
+        fontsize=5.45, fontweight="bold", color=B_SIG, ha="center", va="center", zorder=7,
     )
 
-    # Downward factor arrows into Stages 1, 2, 3
-    for cx, col in ((31.75, CHROME_DARK), (92.75, COOP_COL), (140.75, CHROME_COL)):
-        ax.add_patch(FancyArrowPatch(
-            (cx, 70.8), (cx, 62.1),
-            arrowstyle="-|>,head_length=5.4,head_width=1.65", color=col, lw=1.15, zorder=4,
-        ))
-
-    # -----------------------------------------------------------------------
-    # Stage 1: Cooperation Games (embeds full Fig. 3 stacked PD + CC cards)
-    # -----------------------------------------------------------------------
-    card(3.0, 19.6, 57.5, 42.2, NEUTRAL_BG, INK, lw=0.95, z=3)
-    card(3.0, 56.0, 57.5, 5.8, CHROME_DARK, INK, lw=0.85, shadow=False, z=4)
-    ax.text(31.75, 58.9, "1. Cooperation Games", fontsize=6.9, fontweight="bold", color="white", ha="center", va="center", zorder=5)
+    # -------------------------------------------------------------------------
+    # STAGE (1): Cooperation Games (x=2.5..55.5)
+    # -------------------------------------------------------------------------
+    pbox(2.5, 9.8, 53.0, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(4.3, 56.9, "(1) Cooperation Games", fontsize=6.55, fontweight="bold", color=ink, va="center", zorder=4)
+    _place_logo(ax, EXT_DIR / "deepmind.png", 38.6, 56.9, zoom=0.0125, z=6)
+    ax.text(53.8, 56.9, "Melting Pot 2.2", fontsize=5.2, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
+    ax.plot([3.5, 54.5], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
 
     game_cards = [
-        (4.5, 26.6, "(a) Prisoner's Dilemma", "Mixed-motive · 300 steps", CHROME_COL, pd_stack,
+        (4.0,  24.5, "Prisoner's Dilemma",    "Mixed-motive · 300 steps", frame_c,  pd_stack,
          [("#22C55E", "Cooperate"), ("#EF4444", "Defect")]),
-        (32.4, 26.6, "(b) Collaborative Cooking", "Common-interest · 2 pots", COOP_COL, cc_stack,
+        (29.7, 24.5, "Collaborative Cooking", "Common-interest · 2 pots", COOP_COL, cc_stack,
          [("#A16207", "Split counter"), ("#8C8277", "2 pots")]),
     ]
-    for gx, gw, gtitle, gbadge, gcol, stack, chips in game_cards:
-        # Sub-card container with crisp ink-stamp shadow
-        sh = Rectangle((gx + 0.55, 24.15), gw, 29.8, facecolor=SHADOW_WARM, edgecolor="none", zorder=3.6)
-        sh._is_hard_shadow = True
-        ax.add_patch(sh)
-        ax.add_patch(FancyBboxPatch(
-            (gx, 24.7), gw, 29.8, boxstyle="square,pad=0",
-            facecolor=PANEL_BG, edgecolor=INK, linewidth=0.75, zorder=4.0,
-        ))
-        ax.add_patch(FancyBboxPatch(
-            (gx, 48.3), gw, 6.2, boxstyle="square,pad=0",
-            facecolor=gcol, edgecolor=INK, linewidth=0.70, zorder=4.4,
-        ))
-        ax.text(gx + 1.1, 52.5, gtitle, fontsize=5.15, fontweight="bold", color="white", va="center", zorder=4.8)
-        ax.text(gx + 1.1, 49.7, gbadge, fontsize=4.35, fontweight="bold", color="#FAF7F2", va="center", zorder=4.8)
+    for gx, gw, gtitle, gsub, gcol, stack, chips in game_cards:
+        pbox(gx, 16.0, gw, 36.6, fc="#FFFFFF", ec=hair, lw=0.65, z=3)
+        ax.text(gx + 1.0, 50.7, gtitle, fontsize=5.2, fontweight="bold", color=ink, va="center", zorder=4)
+        ax.text(gx + 1.0, 48.0, gsub, fontsize=4.4, color=gcol, fontweight="bold", va="center", zorder=4)
 
-        # Stacked time-lapse Melting Pot plates (t=0, t=100, t=200)
         for idx_f, (stamp, arr) in enumerate(stack):
-            fx = gx + 1.2 + idx_f * 1.45
-            fy = 32.6 - idx_f * 1.55
-            fw = gw - 5.3
-            fh = 14.3
-            place_specimen_in_axes(
-                ax, arr, fx, fy, fw, fh,
-                bg_hex="#000000", frame_lw=0.75 if idx_f == 2 else 0.55,
-                shadow_dx=0.45, shadow_dy=-0.45,
-                shadow_color=SHADOW_DARK if idx_f == 2 else SHADOW_WARM,
-                interp="nearest", zorder=5.0 + idx_f * 1.1, pad_frac=0.0,
-            )
+            fx = gx + 1.0 + idx_f * 1.25
+            fy = 26.0 - idx_f * 1.65
+            fw = gw - 4.5
+            fh = 17.8
+            pbox(fx, fy, fw, fh, fc="#000000", ec=ink, lw=0.60 if idx_f == 2 else 0.45, z=4.2 + idx_f * 1.0)
+            ax.imshow(arr, extent=[fx + 0.12, fx + fw - 0.12, fy + 0.12, fy + fh - 0.12],
+                      aspect="auto", interpolation="nearest", zorder=4.3 + idx_f * 1.0)
             if idx_f < 2:
-                ax.text(
-                    fx + 0.65, fy + fh - 0.65, stamp,
-                    fontsize=3.6, fontweight="bold", color="white", ha="left", va="top",
-                    bbox={"facecolor": INK, "edgecolor": INK, "lw": 0.3, "boxstyle": "square,pad=0.10"},
-                    zorder=5.4 + idx_f * 1.1,
-                )
+                ax.text(fx + 0.45, fy + fh - 0.45, stamp, fontsize=3.6, fontweight="bold", color="white",
+                        ha="left", va="top",
+                        bbox={"facecolor": "#000000", "edgecolor": "none", "boxstyle": "square,pad=0.08"},
+                        zorder=4.5 + idx_f * 1.0)
             else:
-                ax.text(
-                    fx + fw - 0.55, fy + fh - 0.55, f"LIVE · {stamp}",
-                    fontsize=3.75, fontweight="bold", color="white", ha="right", va="top",
-                    bbox={"facecolor": gcol, "edgecolor": INK, "lw": 0.45, "boxstyle": "square,pad=0.12"},
-                    zorder=8.5,
-                )
+                ax.text(fx + fw - 0.45, fy + fh - 0.45, stamp, fontsize=3.7, fontweight="bold", color="white",
+                        ha="right", va="top",
+                        bbox={"facecolor": gcol, "edgecolor": "none", "boxstyle": "square,pad=0.10"},
+                        zorder=8.2)
 
-        # Vector key chips along the bottom of each game sub-card
-        chip_xs = [gx + 1.3, gx + 14.2] if gtitle.startswith("(a)") else [gx + 1.1, gx + 16.5]
+        chip_xs = [gx + 1.0, gx + 13.0] if gtitle.startswith("Prisoner") else [gx + 0.8, gx + 15.2]
         for cx_chip, (cfill, clbl) in zip(chip_xs, chips):
-            ax.add_patch(Rectangle((cx_chip, 25.9), 1.9, 1.9, facecolor=cfill, edgecolor=INK, lw=0.60, zorder=5.0))
-            ax.text(cx_chip + 2.45, 26.85, clbl, fontsize=4.55, fontweight="bold", color=INK, va="center", zorder=5.0)
+            pbox(cx_chip, 17.6, 1.8, 1.8, fc=cfill, ec=ink, lw=0.50, z=5.0)
+            ax.text(cx_chip + 2.3, 18.5, clbl, fontsize=4.35, fontweight="bold", color=ink, va="center", zorder=5.0)
 
-    ax.text(
-        31.75, 21.8,
-        "Melting Pot 2.2 · 1 focal LLM vs. fixed partner · 3 shared seeds",
-        fontsize=5.05, fontweight="bold", color=CHROME_DARK, ha="center", va="center", zorder=5,
-    )
+    ax.text(29.0, 12.8, "1 focal LLM agent vs. fixed Scenario 0 partner · 300 steps",
+            fontsize=4.75, color=muted, ha="center", va="center", zorder=4)
 
-    # -----------------------------------------------------------------------
-    # Stage 2: Hypothetical Minds Agent (Cross et al., 2025)
-    # -----------------------------------------------------------------------
-    card(70.5, 19.6, 44.5, 42.2, CHROME_TINT, INK, lw=0.95, z=3)
-    card(70.5, 56.0, 44.5, 5.8, CHROME_COL, INK, lw=0.85, shadow=False, z=4)
-    ax.text(92.75, 58.9, "2. Hypothetical Minds Agent", fontsize=6.8, fontweight="bold", color="white", ha="center", va="center", zorder=5)
-    place_specimen_in_axes(
-        ax, hm_img, 72.7, 26.4, 40.1, 27.2,
-        bg_hex="#FFFFFF", frame_lw=0.85, shadow_dx=0.60, shadow_dy=-0.60,
-        shadow_color=SHADOW_DARK, zorder=4.5, pad_frac=0.025,
-    )
-    ax.text(
-        92.75, 22.4,
-        "Official HM architecture (Cross et al., 2025)\n*calls local LLM",
-        fontsize=4.85, fontweight="bold", color=CHROME_DARK, ha="center", va="center", linespacing=1.18, zorder=5,
-    )
+    # -------------------------------------------------------------------------
+    # STAGE (2): Hypothetical Minds Agent — ORIGINAL Cross et al. (2025) Figure
+    # -------------------------------------------------------------------------
+    pbox(63.2, 9.8, 42.6, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(65.0, 56.9, "(2) Hypothetical Minds Agent", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
+    ax.plot([64.2, 104.8], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
 
-    # -----------------------------------------------------------------------
-    # Stage 3: Local GPU Server (vLLM) — unified chrome + crimson NVML meter
-    # -----------------------------------------------------------------------
-    card(124.5, 19.6, 32.5, 42.2, NEUTRAL_BG, INK, lw=0.90, z=3)
-    card(124.5, 56.0, 32.5, 5.8, CHROME_COL, INK, lw=0.85, shadow=False, z=4)
-    ax.text(140.75, 58.9, "3. Local GPU Server (vLLM)", fontsize=6.4, fontweight="bold", color="white", ha="center", va="center", zorder=5)
-    draw_engraved_gpu_schematic(
-        ax, 126.2, 34.4, 29.1, 19.2,
-        qwen_col=CHROME_COL, qwen_tint=CHROME_TINT, gemma_tint=NEUTRAL_BG,
-        accent_sig=B_SIG, show_wave=True, zorder=4.5,
-    )
-    ax.text(
-        140.75, 29.0,
-        "Qwen3.5 (4B–27B)\nGemma 4 (E4B–31B)",
-        fontsize=5.0, fontweight="bold", color=INK, ha="center", va="center", linespacing=1.22, zorder=5,
-    )
-    ax.text(
-        140.75, 22.4,
-        "RTX A6000 (48 GB) · NVML meter",
-        fontsize=4.95, fontweight="bold", color=B_SIG, ha="center", va="center", zorder=5,
-    )
+    hm_h, hm_w = hm_img.shape[:2]
+    aspect_hm = hm_w / hm_h
+    ux_per_in = 160.0 / TEXT_W
+    uy_per_in = 74.6 / 2.94
+    target_h = 35.8
+    target_w = target_h * aspect_hm * (ux_per_in / uy_per_in)
+    if target_w > 39.2:
+        target_w = 39.2
+        target_h = target_w / aspect_hm * (uy_per_in / ux_per_in)
+    hx = 63.2 + (42.6 - target_w) / 2.0
+    hy = 16.2 + (36.5 - target_h) / 2.0
+    pbox(hx - 0.5, hy - 0.5, target_w + 1.0, target_h + 1.0, fc="#FFFFFF", ec=hair, lw=0.60, z=3)
+    ax.imshow(hm_img, extent=[hx, hx + target_w, hy, hy + target_h], aspect="auto", interpolation="lanczos", zorder=4)
 
-    # Bidirectional loop arrows
+    ax.text(84.5, 12.8, "Original figure from Cross et al. (2025) · *calls local LLM",
+            fontsize=4.75, color=muted, ha="center", va="center", zorder=4)
+
+    # -------------------------------------------------------------------------
+    # STAGE (3): Local GPU Server + nvidia-smi Readout + Real 1 Hz NVML P(t)
+    # -------------------------------------------------------------------------
+    pbox(113.5, 9.8, 44.0, 50.0, fc="#FFFFFF", ec=frame_c, lw=0.75, z=2)
+    ax.text(115.3, 56.9, "(3) Local GPU & NVML", fontsize=6.5, fontweight="bold", color=ink, va="center", zorder=4)
+    _place_logo(ax, EXT_DIR / "vllm.png", 145.6, 56.9, zoom=0.0135, z=6)
+    ax.text(155.8, 56.9, "vLLM 0.33", fontsize=5.1, fontweight="bold", color=muted, ha="right", va="center", zorder=4)
+    ax.plot([114.5, 156.5], [54.3, 54.3], color=hair, lw=0.65, zorder=3)
+
+    # Model stack plate with official Qwen + Gemma logos
+    pbox(115.2, 43.4, 40.6, 9.5, fc=log_bg, ec=hair, lw=0.60, z=3)
+    _place_logo(ax, EXT_DIR / "qwen.png",  118.2, 50.1, zoom=0.0130, z=6)
+    ax.text(121.0, 50.1, "Qwen3.5 (4B–27B) · bf16/FP8 · MTP-1", fontsize=4.6, fontweight="bold", color=B_QWEN, va="center", zorder=5)
+    _place_logo(ax, EXT_DIR / "gemma.png", 118.2, 46.0, zoom=0.0130, z=6)
+    ax.text(121.0, 46.0, "Gemma 4 (E4B–31B) · int4 QAT · MTP-4", fontsize=4.6, fontweight="bold", color=B_GEMMA, va="center", zorder=5)
+
+    # Real anonymized nvidia-smi telemetry readout strip (exact ep-0063 medians)
+    pbox(115.2, 38.2, 40.6, 4.2, fc="#111827", ec="#111827", lw=0.50, z=3)
+    ax.text(135.5, 40.3, "nvidia-smi: 69°C | 252W/300W | 44.0 GiB | 100%",
+            fontsize=3.85, family="monospace", fontweight="bold", color="#86EFAC", ha="center", va="center", zorder=5)
+
+    # Real 1 Hz NVML GPU Power Waveform inset axis
+    ix0, iy0, iw, ih = 121.6 / 160.0, 19.6 / 74.6, 33.4 / 160.0, 16.8 / 74.6
+    ax_p = fig.add_axes([ix0, iy0, iw, ih], zorder=6)
+    ax_p.set_facecolor("#FFFFFF")
+    ax_p.fill_between(t_min, 0, w_trace, facecolor=sig_tint_soft, edgecolor="none", zorder=2)
+    ax_p.plot(t_min, w_trace, color=B_SIG, lw=0.75, zorder=3)
+    ax_p.axhline(300, color=hair, lw=0.6, ls=":", zorder=1)
+    ax_p.set_xlim(0, t_min[-1])
+    ax_p.set_ylim(0, 375)
+    ax_p.set_xticks([0, 3, 6])
+    ax_p.set_yticks([0, 150, 300])
+    ax_p.tick_params(axis="both", labelsize=4.65, length=2.0, pad=1.3)
+    ax_p.set_ylabel("GPU (W)", fontsize=4.8, fontweight="bold", color=ink, labelpad=1.2)
+    ax_p.set_xlabel("Episode time (min)", fontsize=4.75, fontweight="bold", color=ink, labelpad=1.0)
+    ax_p.spines["top"].set_visible(False)
+    ax_p.spines["right"].set_visible(False)
+    ax_p.spines["left"].set_linewidth(0.75)
+    ax_p.spines["bottom"].set_linewidth(0.75)
+    ax_p.text(0.50, 0.99, r"Real 1 Hz NVML $P(t)$ · $\int P\,dt = 26.0$ Wh",
+              transform=ax_p.transAxes, fontsize=4.55, fontweight="bold", color=B_SIG,
+              ha="center", va="top", path_effects=halo, zorder=5)
+
+    # NVIDIA hardware badge at bottom of Stage 3
+    _place_logo(ax, EXT_DIR / "nvidia.png", 118.2, 12.8, zoom=0.0145, z=6)
+    ax.text(121.0, 12.8, "Exclusive RTX A6000 (48 GB) · 300 W TDP",
+            fontsize=4.7, fontweight="bold", color=ink, va="center", zorder=5)
+
+    # Clean bidirectional loop arrows between stages
     for (x0, x1, y, lbl, col, dy) in (
-        (61.0, 70.0, 44.5, "state", CHROME_DARK, 2.6),
-        (70.0, 61.0, 36.0, "actions", CHROME_COL, -2.7),
-        (115.6, 123.9, 44.5, "prompts", CHROME_COL, 2.6),
-        (123.9, 115.6, 36.0, "replies", B_SIG, -2.7),
+        (56.0,  62.8,  39.0, "state",   ink,     +2.4),
+        (62.8,  56.0,  30.5, "actions", frame_c, -2.5),
+        (106.3, 113.0, 39.0, "prompts", B_QWEN,  +2.4),
+        (113.0, 106.3, 30.5, "replies", B_SIG,   -2.5),
     ):
-        ax.add_patch(FancyArrowPatch((x0, y), (x1, y), arrowstyle="-|>,head_length=4.6,head_width=1.50", color=col, lw=1.15, zorder=6))
-        ax.text((x0 + x1) / 2, y + dy, lbl, fontsize=5.35, fontweight="bold", color=col, ha="center", va="center", zorder=7)
+        ax.add_patch(FancyArrowPatch((x0, y), (x1, y),
+                                     arrowstyle="-|>,head_length=3.8,head_width=1.4",
+                                     color=col, lw=1.05, zorder=6))
+        ax.text((x0 + x1) / 2, y + dy, lbl, fontsize=5.1, fontweight="bold", color=col, ha="center", va="center", zorder=7)
 
     save(fig, "fig_v2_system", add_outer_frame=False, bold_axes=False)
 
@@ -3450,7 +3487,7 @@ def make_fig_v2_outcomes(rq3_th: pd.DataFrame) -> None:
     panels = (
         ("cc", "collective_return", "A", "CC return", "On − Off (pts)", [-100, -50, 0, 50, 100, 150], (-120, 228), "{:+.0f}"),
         ("pd", "collective_return", "B", "PD return", "On − Off (pts)", [-6, -3, 0, 3, 6, 9], (-7.8, 12.2), "{:+.1f}"),
-        ("pd", "pd_cooperation_share", "C", "PD coop.", "On − Off", [-0.3, -0.2, -0.1, 0.0, 0.1], (-0.38, 0.34), "{:+.2f}"),
+        ("pd", "pd_cooperation_share", "C", "PD coop.", "On − Off (share)", [-0.3, -0.2, -0.1, 0.0, 0.1], (-0.38, 0.34), "{:+.2f}"),
     )
     fig, axes = plt.subplots(1, 3, figsize=(TEXT_W, 3.05), sharey=True, layout="constrained")
     fig.get_layout_engine().set(w_pad=0.04, h_pad=0.06, wspace=0.07)
@@ -3814,7 +3851,6 @@ def sha256(path: Path) -> str:
 
 def main() -> None:
     apply_acl_style()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     ep = pd.read_csv(DATA_DIR / "episodes.csv")
     ep["thinking"] = ep["thinking"].astype(bool).astype(int)
     rq1 = pd.read_csv(RES_DIR / "rq1_language.csv", index_col=0)
@@ -3826,24 +3862,32 @@ def main() -> None:
     verify_inputs(ep, rq1, rq2, rq3_th, rq3_as)
 
     c = ep[ep["status"] == "complete"].copy()
-
-    # Main paper figures (Figs. 1–4)
+    make_fig_intro()
     make_fig_v2_intro_problem(c, rq1, rq2, cells, rq3_as)
-    make_fig_v2_system()
-    make_fig_v2_ratios_simpson(c, rq1, rq2, rq3_as)
+    make_fig_v2_simpson(c, rq3_as)
     make_fig_v2_heuristics(rq1, rq2, rq3_th, cells)
-
-    # Appendix figures (Figs. 5–8)
-    make_fig_v2_app_rq1_by_model(rq1_m)
-    make_fig_v2_app_paired_rq2(c, rq2)
+    make_fig_v2_intro_manim()
+    make_fig_v2_related_work_bridge()
+    make_fig_v2_problem_overview()
+    make_fig_v2_games()
+    make_fig_v2_ratios(rq1, rq2)
+    make_fig_v2_ratios_simpson(c, rq1, rq2, rq3_as)
     make_fig_v2_isoenergy(c)
+    make_fig_v2_synthesis(c, rq1_m, rq3_as)
+    make_fig_v2_app_paired_rq2(c, rq2)
+    make_fig_v2_energy_models(c)
     make_fig_v2_outcomes(rq3_th)
+    make_fig_v2_energy_outcomes(c, rq3_as)
+    make_fig_v2_system()
+    make_fig_v2_flagship_composite(c, rq1, rq2, rq3_as)
+    make_fig_v2_app_rq1_strips(c)
+    make_fig_v2_app_rq2_by_game(c)
+    make_fig_v2_app_rq1_by_model(rq1_m)
 
-    # Sync README title banner with Figure 2
-    import shutil
-    shutil.copy2(OUT_DIR / "fig_v2_system.png", ROOT / "assets/pipeline_overview.png")
-
-    all_outs = sorted(OUT_DIR.glob("fig_v2_*.*"))
+    all_outs = sorted(
+        list(OUT_DIR.glob("fig_v2_*.*"))
+        + list(OUT_DIR.glob("acl_intro_figure_one_column.*"))
+    )
     prov = {
         "acl_geometry_in": {"textwidth": round(TEXT_W, 4), "columnwidth": round(COL_W, 4)},
         "font": "Liberation Serif (TrueType, Type 42) + STIX math (matches ACL Times)",
@@ -3860,7 +3904,7 @@ def main() -> None:
         "outputs": {p.name: sha256(p) for p in all_outs},
     }
     (OUT_DIR / "figure-provenance.json").write_text(json.dumps(prov, indent=2) + "\n")
-    print(f"Generated {len(all_outs) // 2} publication figures (PDF + 600-DPI PNG) in {OUT_DIR}")
+    print(f"Generated {len(all_outs) // 2} ACL vector PDF + 600-DPI PNG figures in {OUT_DIR}")
 
 
 if __name__ == "__main__":

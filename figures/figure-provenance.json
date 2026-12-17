@@ -4,7 +4,7 @@
     "columnwidth": 3.0315
   },
   "font": "Liberation Serif (TrueType, Type 42) + STIX math (matches ACL Times)",
-  "theme": "V1 Refined Editorial (WCAG AA >= 4.5:1) on pure empirical white (#FFFFFF) with borderless enlarged Figure 1",
+  "theme": "Minimalist ACL Editorial Patchwork (V1 Refined Editorial palette on pure white)",
   "png_dpi": 600,
   "palette": {
     "qwen3.5": "#1F6F8B",
@@ -13,23 +13,23 @@
     "cooperative_outcomes": "#1B7A58",
     "schematic_chrome": "#334155"
   },
-  "source_csv_sha256": "c85bd12f41ed5bb0541ef646a110704246b7aa339411a09740ab4dc760f464e9",
+  "source_csv_sha256": "8dc1fb9a243f00358f575491a4ccddabfedce2f373f4bce85c7045fe46c613c1",
   "outputs": {
-    "fig_v2_app_paired_rq2.pdf": "8fbf5f51660018c5222567a4aa5cf6742f13c83bddf238f0780d6c93286f537c",
-    "fig_v2_app_paired_rq2.png": "9842a342691b736aa759522e5048ce0c9c66ff2bf942431eb38e2a137e0ae845",
-    "fig_v2_app_rq1_by_model.pdf": "638d1f43e250c40edf69491a0fc1b839c304d8ab0cac5602fd282ad47043f077",
+    "fig_v2_app_paired_rq2.pdf": "dfd80492ec890b1540ca5cc25cb24f4f165becf7e5c5443704a4a672512e4a90",
+    "fig_v2_app_paired_rq2.png": "39ac767e70404f0b9b32c8612e83e879d84cc92aaa4ac309374ed76edac75eb1",
+    "fig_v2_app_rq1_by_model.pdf": "2bab10eb372cd47a604d283c61c47b161f4bcd7e27235630335c64580e621c85",
     "fig_v2_app_rq1_by_model.png": "21c9c0cca4246c816ae57f5c9a7d35dd43a38445af37d05b4ac784f8a54ecf92",
-    "fig_v2_heuristics.pdf": "b67e0408a8de96ca9772d7085b0932dea14d48d398a193603b152c179a9f3c0f",
-    "fig_v2_heuristics.png": "ad6516d712902b8babaffeacf3691e40c1b45549263b58faa225875fe69aa423",
-    "fig_v2_intro_problem.pdf": "eb8310abab62fd356cc9bb1ec954e9166e8bea99e933ec5c26f9e08b557b3034",
-    "fig_v2_intro_problem.png": "b589c8ef5cef83d4ef3aabc978ac1e4fac4c2a4cc94513e3650bef3d8ca21f7c",
-    "fig_v2_isoenergy.pdf": "fa2465e10636057d610aae4b0534c529e111f3de4906f11d69af5dd3317137a2",
-    "fig_v2_isoenergy.png": "dc09b3229c8d7cdbe60a1128f166e2ed0dc2c8c42037195896dd59e6ff4f6df2",
-    "fig_v2_outcomes.pdf": "6e6c9efc84e58113b7290a5e6e7ff83e269055dccdabec02d28c283252d63a97",
-    "fig_v2_outcomes.png": "53d32fb5d67fed645e46f59c9dcb32fd710a867ad14050e224831efa2244e58a",
-    "fig_v2_ratios_simpson.pdf": "3bd4aa299047ce00ce1c5c9d03e29563d5ad16d2a4ff3787885c8f008abb90d7",
-    "fig_v2_ratios_simpson.png": "58c1066824813cd0e7a8b4aa1d5e48513be8f990a95841623b02fa404971844d",
-    "fig_v2_system.pdf": "ea686851d4e699c915dbb2507500c050e03ca17834e5d078bf993974564abff3",
-    "fig_v2_system.png": "dd39e709366e5d8697bb33b5c462fff802e95a9651a141c255002e54a2b08be8"
+    "fig_v2_heuristics.pdf": "bc0aa6185a8134658f9be5ab0dc632ec26fbd586cdd50159fb9518ead86d1588",
+    "fig_v2_heuristics.png": "12c01d01bb196d3713d06d9d81203dc67959f8a71755dcb2f6c10f690d88c41f",
+    "fig_v2_intro_problem.pdf": "af0d6a3d7ee4bf09e8b6fd163bb9a9aa694a4e43c9ef17f2555c57bdaff78e24",
+    "fig_v2_intro_problem.png": "69f2975faa291555d62e30f1e22f6d8a944008f36cd53a925fccc251fac1c8d6",
+    "fig_v2_isoenergy.pdf": "a8308aecb432c7ff30e3e27ba219054dd8edc47e421cfbc344588dff023acc6d",
+    "fig_v2_isoenergy.png": "2ac1f8b2ed373f8ddef37904315eab5ab9866412d355f1c5c6cc68667a0fb99c",
+    "fig_v2_outcomes.pdf": "1c0ef16b8bd47627545e19b64f181028476ddd8a6935dfcbfde26054bfea1741",
+    "fig_v2_outcomes.png": "1048947fecc7fe9853b2b9e031a60864fd460ad1d949f4dc685eb085f481fdd2",
+    "fig_v2_ratios_simpson.pdf": "38fb9ae7489bfb2f699fcef97c1cac22cd95bb6d16ded58ff64baabb2c949d30",
+    "fig_v2_ratios_simpson.png": "f8b69018ae105e5573e0948021af2db46fad7dfb7de8c5495a35c0c10d576f88",
+    "fig_v2_system.pdf": "fbf124ea17f936775675b11a6345504fe13f20315f1f76c6555db57eb407888b",
+    "fig_v2_system.png": "2129e0987a50bfd2093deaf94d9ee81f4a51f1567989b2f7fac2569749bd66d5"
   }
 }
