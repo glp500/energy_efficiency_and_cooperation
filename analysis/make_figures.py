@@ -129,22 +129,22 @@ SPINE = "#000000"         # Pure black L-shaped axes & frames
 GRID = "#EBEBEB"          # Whisper-thin empirical hairline reference rule
 PANEL_BG = "#FFFFFF"      # Pure crisp empirical white background (zero beige)
 
-# Semantic family scales (bolder, deeper ink saturation: small -> medium -> large)
-QWEN_COL = "#193B4E"      # Deep Prussian mineral slate
+# Semantic family scales (Palette A-HC: Qwen3.5 = Lighter Vivid Orchid-Purple, Gemma 4 = Deep Google Blue)
+QWEN_COL = "#B24ED4"      # Lighter vivid Qwen orchid-purple
 QWEN_SCALE = {
-    "qwen3.5-4b": "#274D61",   # Rich mineral slate
-    "qwen3.5-9b": "#193B4E",   # Deep Prussian slate
-    "qwen3.5-27b": "#0D2330",  # Abyssal Prussian slate
+    "qwen3.5-4b": "#C87AE5",   # Light lavender-orchid
+    "qwen3.5-9b": "#B24ED4",   # Lighter vivid Qwen orchid-purple
+    "qwen3.5-27b": "#8E2DB0",  # Rich orchid
 }
-QWEN_TINT = "#E9F1F5"     # Crisp pale mineral tint
+QWEN_TINT = "#F5E9FA"     # Crisp pale lavender-orchid tint
 
-GEMMA_COL = "#7D2B08"     # Deep burnt terracotta / iron oxide
+GEMMA_COL = "#0B4F9C"     # Deep Google Blue
 GEMMA_SCALE = {
-    "gemma4-e4b": "#993A10",   # Rich terracotta
-    "gemma4-12b": "#7D2B08",   # Deep burnt sienna
-    "gemma4-31b": "#541B03",   # Deep umber oxide
+    "gemma4-e4b": "#1E6FD9",   # Bright cobalt
+    "gemma4-12b": "#0B4F9C",   # Deep Google Blue
+    "gemma4-31b": "#07346E",   # Deep Google navy-blue
 }
-GEMMA_TINT = "#F9ECE3"    # Crisp pale terracotta tint
+GEMMA_TINT = "#E1EDF9"    # Crisp pale cobalt tint
 
 # Metric & highlight accents (darker, bolder archival inks)
 TEAL_COL = "#1C4B3F"      # Deep pine eucalyptus: prompts / cooperative outcomes
@@ -155,17 +155,17 @@ BLUE_TIME = "#234963"     # Deep slate-blue: active inference time
 ACCENT_SIG = "#7A1731"    # Deep crimson madder: Holm-sig / Chinese inversion
 ACCENT_BAND = "#F7E6EB"   # Crisp rose-clay highlight strip
 
-# Unified Refined Editorial Palette (V1 — WCAG AA >= 4.5:1 text on white)
+# Unified Refined Editorial Palette (V1 — high blue-vs-purple luminance & hue contrast)
 # Strict one-meaning-per-color grammar across Figs. 1–10:
 #   - B_QWEN / B_GEMMA reserved exclusively for model families in data plots
 #   - B_SIG reserved exclusively for Energy / Cost Alert / Holm-sig / Anomalies / NVML scope
 #   - COOP_COL reserved for Cooperative Outcomes (Fig. 1) & Common-interest CC header
 #   - CHROME_COL / CHROME_DARK reserved for architectural schematic chrome & prompts (Figs. 1–3)
-B_QWEN = "#1F6F8B"        # Prussian slate-blue (Qwen3.5, WCAG 5.67:1)
-B_QWEN_TINT = "#E3F2F7"   # Clean bright slate tint
-B_GEMMA = "#C85200"       # Deep terracotta-orange (Gemma 4, WCAG 4.50:1)
-B_GEMMA_TINT = "#FDECE0"  # Clean bright apricot tint
-B_SIG = "#B91C1C"         # Unified deep editorial crimson (Energy / Holm-sig / anomalies, WCAG 6.47:1)
+B_QWEN = "#B24ED4"        # Lighter vivid Qwen orchid-purple (Qwen3.5, L*=52.3)
+B_QWEN_TINT = "#F5E9FA"   # Crisp pale lavender-orchid tint
+B_GEMMA = "#0B4F9C"       # Deep Google Blue (Gemma 4, L*=34.1, WCAG 8.04:1 on white)
+B_GEMMA_TINT = "#E1EDF9"  # Crisp pale Google blue tint
+B_SIG = "#C62828"         # Unified crisp editorial crimson (Energy / Holm-sig / anomalies, WCAG 5.62:1)
 B_SIG_TINT = "#EFEFEF"    # Clean neutral light grey highlight strip (ZERO pink!)
 SIG_TINT = "#FBEAEA"      # Subtle warm crimson wash for ZH highlight row (Fig. 1a)
 B_MUTED = "#4B5563"       # Crisp dark charcoal for secondary non-significant items
@@ -996,173 +996,177 @@ def make_fig_v2_simpson(c: pd.DataFrame, rq3_as: pd.DataFrame) -> None:
 
 
 def make_fig_v2_heuristics(
+    c: pd.DataFrame,
     rq1: pd.DataFrame,
     rq2: pd.DataFrame,
     rq3_th: pd.DataFrame,
     cells: pd.DataFrame,
 ) -> None:
-    """Discussion Figure 7: Three broken single-turn heuristics (COL_W x 4.75 in)."""
-    from matplotlib.gridspec import GridSpecFromSubplotSpec
+    """Discussion Figure 4 (COL_W x 4.02 in): Seaborn box-and-whisker + mean trendlines
+    hybrid (S-2 soft-tinted boxes + S-3 CC-off 4B-loops energy panel).
 
-    prompt_fill = CHROME_TINT
-    fig = plt.figure(figsize=(COL_W, 4.75), layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.03, h_pad=0.05, hspace=0.10)
-    gs = GridSpec(3, 1, figure=fig, height_ratios=[0.90, 1.32, 1.36])
+      (a) Collaborative Cooking return across model scales (n=210)
+      (b) Prisoner's Dilemma return across model scales (n=211)
+      (c) CC episode GPU energy, reasoning off (log Wh, crimson 4B loops inversion)
+    """
+    import seaborn as sns
 
-    def _badge(ax_t, letter: str, title: str, pad: float = 5.5, y_b: float = 1.055) -> None:
-        ax_t.set_title(f"      {title}", loc="left", fontsize=7.7, fontweight="bold", color=INK, pad=pad)
-        ax_t.text(
-            0.0, y_b, letter, transform=ax_t.transAxes,
-            fontsize=6.9, fontweight="bold", color="#FFFFFF", ha="left", va="bottom",
-            bbox={"facecolor": INK, "edgecolor": INK, "boxstyle": "square,pad=0.16", "lw": 0.8},
-        )
+    ink = "#111827"
+    muted = "#4B5563"
+    halo = [pe.withStroke(linewidth=2.0, foreground="white")]
+    size_map = {
+        "qwen3.5-4b": "Small", "gemma4-e4b": "Small",
+        "qwen3.5-9b": "Medium", "gemma4-12b": "Medium",
+        "qwen3.5-27b": "Large", "gemma4-31b": "Large",
+    }
+    fam_map = {m: ("Gemma 4" if m.startswith("gemma") else "Qwen3.5") for m in MODELS}
+    tiers = ["Small", "Medium", "Large"]
+    fams = ["Qwen3.5", "Gemma 4"]
 
-    # [A] Shorter prompts do not save energy
-    ax_a = fig.add_subplot(gs[0, 0])
-    sub_p = rq1[rq1["outcome"] == "Prompt tokens per request"].set_index("contrast")
-    sub_e = rq1[rq1["outcome"] == "GPU energy"].set_index("contrast")
-    y_pos = np.array([1.0, 0.0])
-    bar_h = 0.33
-    for i, lg in enumerate(("ar", "zh")):
-        p_pct = (float(sub_p.loc[lg, "ratio"]) - 1.0) * 100.0
-        p_lo = (float(sub_p.loc[lg, "ci_low"]) - 1.0) * 100.0
-        p_hi = (float(sub_p.loc[lg, "ci_high"]) - 1.0) * 100.0
-        e_pct = (float(sub_e.loc[lg, "ratio"]) - 1.0) * 100.0
-        e_lo = (float(sub_e.loc[lg, "ci_low"]) - 1.0) * 100.0
-        e_hi = (float(sub_e.loc[lg, "ci_high"]) - 1.0) * 100.0
-        sig = float(sub_e.loc[lg, "p_holm"]) < 0.05
-        y_p = y_pos[i] + bar_h / 2 + 0.02
-        y_e = y_pos[i] - bar_h / 2 - 0.02
+    df = c.copy()
+    df["wh"] = 1000.0 * df["gpu_energy_kwh"]
+    df["Tier"] = df["model_key"].map(size_map)
+    df["Family"] = df["model_key"].map(fam_map)
+    cc = df[df["game"] == "cc"]
+    pd_df = df[df["game"] == "pd"]
+    cc_off = df[(df["game"] == "cc") & (df["thinking"] == 0)]
 
-        ax_a.barh(y_p, p_pct, height=bar_h, color="#CBD5E1", edgecolor=INK, lw=0.85, zorder=2)
-        ax_a.errorbar(p_pct, y_p, xerr=[[max(0, p_pct - p_lo)], [max(0, p_hi - p_pct)]], fmt="none", ecolor=INK, elinewidth=0.9, capsize=1.8, zorder=3)
-        ax_a.text(max(p_pct, p_hi) + 1.5, y_p, f"+{p_pct:.0f}% prompt", va="center", ha="left", fontsize=6.6, color=B_MUTED, fontweight="bold")
+    sns.set_theme(style="ticks", rc={
+        "font.family": "serif",
+        "font.serif": ["Liberation Serif"],
+        "axes.edgecolor": ink,
+        "axes.linewidth": 0.85,
+        "axes.facecolor": "#FFFFFF",
+        "figure.facecolor": "#FFFFFF",
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+    })
 
-        ecol = B_SIG if sig else B_MUTED
-        ax_a.barh(y_e, e_pct, height=bar_h, color=ecol, edgecolor=INK, lw=0.85, zorder=2)
-        ax_a.errorbar(e_pct, y_e, xerr=[[max(0, e_pct - e_lo)], [max(0, e_hi - e_pct)]], fmt="none", ecolor=INK, elinewidth=0.9, capsize=1.8, zorder=3)
-        lbl = f"+{e_pct:.0f}%* energy" if sig else f"+{e_pct:.0f}% energy (n.s.)"
-        ax_a.text(max(e_pct, e_hi) + 1.5, y_e, lbl, va="center", ha="left", fontsize=6.6, color=B_SIG if sig else B_MUTED, fontweight="bold")
+    def _style_boxes(ax_i, edges: list[str], fills: list[str], lw: float = 0.92) -> None:
+        patches = [p for p in ax_i.patches if hasattr(p, "get_facecolor")]
+        n_b = len(patches)
+        for i, p in enumerate(patches):
+            p.set_facecolor(fills[i % len(fills)])
+            p.set_edgecolor(edges[i % len(edges)])
+            p.set_linewidth(lw)
+        lines = ax_i.lines
+        if n_b > 0 and len(lines) >= 5 * n_b:
+            start = len(lines) - 5 * n_b
+            for i in range(n_b):
+                ec = edges[i % len(edges)]
+                base = start + 5 * i
+                for k in range(4):
+                    lines[base + k].set_color(ec)
+                    lines[base + k].set_linewidth(lw * 0.85)
+                lines[base + 4].set_color(ec)
+                lines[base + 4].set_linewidth(lw * 1.45)
 
-    ax_a.axvline(0.0, color=INK, lw=0.95, zorder=1)
-    ax_a.set_yticks(y_pos)
-    ax_a.set_yticklabels(["AR", "ZH"], fontsize=7.3, fontweight="bold")
-    ax_a.get_yticklabels()[1].set_color(B_SIG)
-    ax_a.set_xlim(-9, 57)
-    ax_a.set_xticks([0, 10, 20, 30, 40, 50])
-    ax_a.set_xticklabels(["0%", "+10%", "+20%", "+30%", "+40%", "+50%"])
-    ax_a.tick_params(axis="x", labelsize=7.0)
-    ax_a.set_xlabel("Change vs. English (95% CI)", fontsize=7.2, labelpad=2.2)
-    ax_a.set_ylim(-0.55, 1.55)
-    _badge(ax_a, "A", "Shorter prompts do not save energy", pad=5.2, y_b=1.06)
+    def _trend(ax_i, sub_df: pd.DataFrame, ycol: str, log_mean: bool = False, ms: float = 3.6, lw: float = 1.22, highlight_4b: bool = False) -> None:
+        xs = np.array([0.0, 1.0, 2.0])
+        for fam, col, mk, dx in (("Qwen3.5", B_QWEN, "o", -0.145), ("Gemma 4", B_GEMMA, "s", +0.145)):
+            ys = []
+            for tier in tiers:
+                vals = sub_df[(sub_df["Family"] == fam) & (sub_df["Tier"] == tier)][ycol].to_numpy(dtype=float)
+                ys.append(float(np.exp(np.mean(np.log(vals)))) if log_mean else float(np.mean(vals)))
+            ax_i.plot(xs + dx, ys, color=col, lw=lw, ls="-", zorder=6,
+                      path_effects=[pe.withStroke(linewidth=lw + 1.2, foreground="white")])
+            for idx_t, (xi, yi) in enumerate(zip(xs + dx, ys)):
+                mcol = B_SIG if (highlight_4b and fam == "Qwen3.5" and idx_t == 0) else col
+                ax_i.scatter(xi, yi, marker=mk, s=ms ** 2 * 1.4, facecolors=mcol, edgecolors="#FFFFFF", linewidths=0.55, zorder=7)
 
-    # [B] Smaller models are not always cheaper
+    def _thumb(ax_i, frame_path: Path, x: float, y: float, scale: int, zoom: float) -> None:
+        im = Image.open(frame_path).convert("RGB")
+        arr = np.asarray(im.resize((im.width * scale, im.height * scale), Image.Resampling.NEAREST))
+        ab = AnnotationBbox(OffsetImage(arr, zoom=zoom, interpolation="nearest"), (x, y),
+                            xycoords="axes fraction", frameon=True, pad=0.04,
+                            bboxprops={"facecolor": "#000000", "edgecolor": ink, "lw": 0.55}, zorder=8)
+        ax_i.add_artist(ab)
+
+    def _logo(ax_i, path: Path, x: float, y: float, zoom: float) -> None:
+        ab = AnnotationBbox(OffsetImage(_trim_rgba(path), zoom=zoom, interpolation="lanczos"), (x, y),
+                            xycoords="axes fraction", frameon=False, pad=0.0, zorder=8)
+        ax_i.add_artist(ab)
+
+    fig = plt.figure(figsize=(COL_W, 4.02), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.025, h_pad=0.04, hspace=0.14, wspace=0.15)
+    gs = GridSpec(2, 2, figure=fig, height_ratios=[1.08, 1.00])
+    ax_a = fig.add_subplot(gs[0, :])
     ax_b = fig.add_subplot(gs[1, 0])
-    cc_off = cells[(cells["game"] == "cc") & (cells["thinking"] == 0)].set_index("model_key").loc[MODELS]
-    ys_b = np.array([5.4, 4.4, 3.4, 2.0, 1.0, 0.0])
-    for y, m in zip(ys_b, MODELS):
-        wh = float(cc_off.loc[m, "geo_wh"])
-        lo = float(cc_off.loc[m, "ci_low"])
-        hi = float(cc_off.loc[m, "ci_high"])
-        col = B_SIG if m == "qwen3.5-4b" else (B_QWEN if m.startswith("qwen") else B_GEMMA)
-        ax_b.barh(y, wh, height=0.66, color=col, edgecolor=INK, lw=0.85, alpha=0.93, zorder=2)
-        ax_b.errorbar(wh, y, xerr=[[wh - lo], [hi - wh]], fmt="none", ecolor=INK, elinewidth=0.9, capsize=1.8, zorder=3)
-        txt = f"{wh:.0f} (loops)" if m == "qwen3.5-4b" else f"{wh:.0f}"
-        ax_b.text(hi + 8, y, txt, va="center", ha="left", fontsize=6.7, fontweight="bold", color=col)
+    ax_c = fig.add_subplot(gs[1, 1])
 
-    ax_b.axhline(2.7, color=INK, lw=0.75, ls=":", zorder=1)
-    ax_b.set_yticks(ys_b)
-    ax_b.set_yticklabels([SHORT[m] for m in MODELS], fontsize=7.1, fontweight="bold")
-    for lbl, m in zip(ax_b.get_yticklabels(), MODELS):
-        lbl.set_color(B_QWEN if m.startswith("qwen") else B_GEMMA)
-    ax_b.set_xlim(0, 625)
-    ax_b.set_xticks([0, 100, 200, 300, 400, 500, 600])
-    ax_b.tick_params(axis="x", labelsize=7.0)
-    ax_b.set_xlabel("CC episode GPU energy, reasoning off (Wh)", fontsize=7.2, labelpad=2.2)
-    ax_b.set_ylim(-0.6, 6.05)
-    ax_b.text(
-        0.98, 0.22, "Gemma 4: 4–7× less overall\n(QAT + MTP-4)",
-        transform=ax_b.transAxes, ha="right", va="center",
-        fontsize=6.25, fontweight="bold", color=B_GEMMA,
-        bbox={"facecolor": "#FFFFFF", "edgecolor": INK, "boxstyle": "square,pad=0.24", "lw": 0.75},
-    )
-    _badge(ax_b, "B", "Smaller models are not always cheaper", pad=5.2, y_b=1.05)
+    edges_std = [B_QWEN, B_QWEN, B_QWEN, B_GEMMA, B_GEMMA, B_GEMMA]
+    fills_std = [B_QWEN_TINT, B_QWEN_TINT, B_QWEN_TINT, B_GEMMA_TINT, B_GEMMA_TINT, B_GEMMA_TINT]
 
-    # [C] Explicit reasoning raises energy, not cooperation
-    gs_c = GridSpecFromSubplotSpec(1, 2, subplot_spec=gs[2, 0], width_ratios=[1.14, 1.0], wspace=0.12)
-    ax_c1 = fig.add_subplot(gs_c[0, 0])
-    ax_c2 = fig.add_subplot(gs_c[0, 1], sharey=ax_c1)
+    # (a) Collaborative Cooking
+    ax_a.grid(True, axis="y", color="#EFEFEF", lw=0.55, zorder=0)
+    ax_a.set_axisbelow(True)
+    sns.boxplot(data=cc, x="Tier", y="collective_return", hue="Family",
+                order=tiers, hue_order=fams, width=0.58, gap=0.14,
+                showfliers=False, whis=(5, 95), legend=False, ax=ax_a, zorder=3)
+    _style_boxes(ax_a, edges_std, fills_std, lw=0.95)
+    _trend(ax_a, cc, "collective_return", log_mean=False, ms=3.8, lw=1.25)
+    sns.despine(ax=ax_a)
+    _thumb(ax_a, CC_FRAMES_DIR / "world_100.png", 0.10, 0.81, scale=8, zoom=0.062)
+    _logo(ax_a, EXT_DIR / "qwen.png",  0.24, 0.87, zoom=0.0105)
+    _logo(ax_a, EXT_DIR / "gemma.png", 0.24, 0.72, zoom=0.0135)
+    ax_a.text(0.29, 0.87, "Qwen3.5", transform=ax_a.transAxes, fontsize=5.8, fontweight="bold", color=B_QWEN, va="center")
+    ax_a.text(0.29, 0.72, "Gemma 4", transform=ax_a.transAxes, fontsize=5.8, fontweight="bold", color=B_GEMMA, va="center")
+    ax_a.text(0.98, 0.08, "+133–137 pts", transform=ax_a.transAxes, fontsize=5.7, fontweight="bold", color=COOP_COL, ha="right", va="bottom", path_effects=halo)
+    ax_a.set_ylim(20, 540)
+    ax_a.set_yticks([100, 250, 400, 500])
+    ax_a.tick_params(axis="both", labelsize=6.2)
+    ax_a.set_xlabel("")
+    ax_a.set_ylabel("CC return (pts)", fontsize=6.5, fontweight="bold")
+    ax_a.set_title("(a) Collaborative Cooking", loc="left", fontsize=7.2, fontweight="bold", color=ink, pad=3.5)
 
-    rq2_e = rq2[rq2["outcome"] == "GPU energy"].set_index("contrast").loc[MODELS]
-    rq3_c = rq3_th[(rq3_th["game"] == "pd") & (rq3_th["outcome"] == "pd_cooperation_share")].set_index("model").loc[MODELS]
-    ys_c = np.array([5.4, 4.4, 3.4, 2.0, 1.0, 0.0])
+    # (b) Prisoner's Dilemma
+    ax_b.grid(True, axis="y", color="#EFEFEF", lw=0.55, zorder=0)
+    ax_b.set_axisbelow(True)
+    sns.boxplot(data=pd_df, x="Tier", y="collective_return", hue="Family",
+                order=tiers, hue_order=fams, width=0.60, gap=0.14,
+                showfliers=False, whis=(5, 95), legend=False, ax=ax_b, zorder=3)
+    _style_boxes(ax_b, edges_std, fills_std, lw=0.90)
+    _trend(ax_b, pd_df, "collective_return", log_mean=False, ms=3.2, lw=1.15)
+    sns.despine(ax=ax_b)
+    _thumb(ax_b, PD_FRAMES_DIR / "world_200.png", 0.21, 0.16, scale=5, zoom=0.036)
+    ax_b.text(0.96, 0.08, "18.2–19.9", transform=ax_b.transAxes, fontsize=5.4, fontweight="bold", color=muted, ha="right", va="bottom")
+    ax_b.set_xticks([0, 1, 2])
+    ax_b.set_xticklabels(["S", "M", "L"], fontsize=6.1, fontweight="bold")
+    ax_b.set_ylim(0, 32)
+    ax_b.set_yticks([10, 20, 30])
+    ax_b.tick_params(axis="y", labelsize=6.0)
+    ax_b.set_xlabel("Model size", fontsize=6.2, fontweight="bold")
+    ax_b.set_ylabel("PD return (pts)", fontsize=6.2, fontweight="bold")
+    ax_b.set_title("(b) Prisoner's Dilemma", loc="left", fontsize=6.9, fontweight="bold", color=ink, pad=3.5)
 
-    ax_c1.axvline(1.0, color=INK, lw=0.95, ls="--", zorder=1)
-    ax_c1.axhline(2.7, color=INK, lw=0.75, ls=":", zorder=1)
-    for y, m in zip(ys_c, MODELS):
-        r = float(rq2_e.loc[m, "ratio"])
-        lo = float(rq2_e.loc[m, "ci_low"])
-        hi = float(rq2_e.loc[m, "ci_high"])
-        col = B_QWEN if m.startswith("qwen") else B_GEMMA
-        mk = "o" if m.startswith("qwen") else "s"
-        ax_c1.plot([1.0, r], [y, y], color=col, lw=1.6, zorder=2)
-        ax_c1.errorbar(r, y, xerr=[[r - lo], [hi - r]], fmt=mk, color=col, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.2, ecolor=col, elinewidth=0.95, capsize=0, zorder=3)
-        ax_c1.text(hi + 0.11, y, f"{r:.1f}×*", va="center", ha="left", fontsize=6.3, fontweight="bold", color=col)
+    # (c) CC energy (off) — soft-tinted boxes + crimson 4B loops anomaly
+    ax_c.grid(True, axis="y", color="#EFEFEF", lw=0.55, zorder=0)
+    ax_c.set_axisbelow(True)
+    sns.boxplot(data=cc_off, x="Tier", y="wh", hue="Family",
+                order=tiers, hue_order=fams, width=0.60, gap=0.14,
+                showfliers=False, whis=(5, 95), legend=False, ax=ax_c, zorder=3)
+    edges_c = [B_SIG, B_QWEN, B_QWEN, B_GEMMA, B_GEMMA, B_GEMMA]
+    fills_c = ["#F9DADA", B_QWEN_TINT, B_QWEN_TINT, B_GEMMA_TINT, B_GEMMA_TINT, B_GEMMA_TINT]
+    _style_boxes(ax_c, edges_c, fills_c, lw=0.90)
+    _trend(ax_c, cc_off, "wh", log_mean=True, ms=3.2, lw=1.15, highlight_4b=True)
+    sns.despine(ax=ax_c)
+    ax_c.text(0.05, 0.94, "4B loops", transform=ax_c.transAxes, fontsize=5.3, fontweight="bold", color=B_SIG, va="top", path_effects=halo)
+    ax_c.text(0.97, 0.05, "4–7× less\noverall", transform=ax_c.transAxes, fontsize=5.1, fontweight="bold", color=B_GEMMA, ha="right", va="bottom", linespacing=1.08, path_effects=halo)
+    _log_y(ax_c, [20, 50, 150, 500], "{:g}")
+    ax_c.set_ylim(8.2, 1150)
+    ax_c.set_xlim(-0.5, 2.48)
+    ax_c.set_xticks([0, 1, 2])
+    ax_c.set_xticklabels(["S", "M", "L"], fontsize=6.1, fontweight="bold")
+    ax_c.tick_params(axis="y", labelsize=5.9)
+    ax_c.set_xlabel("Model size", fontsize=6.2, fontweight="bold")
+    ax_c.set_ylabel("GPU energy (Wh, log)", fontsize=6.1, fontweight="bold", labelpad=1.5)
+    ax_c.set_title("(c) CC energy (off)", loc="left", fontsize=6.9, fontweight="bold", color=ink, pad=3.5)
 
-    ax_c1.set_yticks(ys_c)
-    ax_c1.set_yticklabels([SHORT[m] for m in MODELS], fontsize=7.1, fontweight="bold")
-    for lbl, m in zip(ax_c1.get_yticklabels(), MODELS):
-        lbl.set_color(B_QWEN if m.startswith("qwen") else B_GEMMA)
-    ax_c1.set_xlim(0.75, 5.25)
-    ax_c1.set_xticks([1, 2, 3, 4, 5])
-    ax_c1.set_xticklabels(["1×", "2×", "3×", "4×", "5×"])
-    ax_c1.tick_params(axis="x", labelsize=7.0)
-    ax_c1.set_xlabel("GPU energy (On/Off)", fontsize=7.0, labelpad=2.2)
-    ax_c1.set_ylim(-0.6, 6.05)
-
-    ax_c2.axvline(0.0, color=INK, lw=0.95, ls="--", zorder=1)
-    ax_c2.axhline(2.7, color=INK, lw=0.75, ls=":", zorder=1)
-    for y, m in zip(ys_c, MODELS):
-        d = float(rq3_c.loc[m, "on_minus_off"])
-        lo = float(rq3_c.loc[m, "ci_low"])
-        hi = float(rq3_c.loc[m, "ci_high"])
-        col = B_QWEN if m.startswith("qwen") else B_GEMMA
-        mk = "o" if m.startswith("qwen") else "s"
-        ax_c2.errorbar(d, y, xerr=[[d - lo], [hi - d]], fmt=mk, color="white", markeredgecolor=col, markeredgewidth=1.1, markersize=4.2, ecolor=col, elinewidth=0.95, capsize=0, zorder=3)
-
-    ax_c2.set_xlim(-0.37, 0.23)
-    ax_c2.set_xticks([-0.3, 0.0, 0.2])
-    ax_c2.set_xticklabels(["−0.3", "0", "+0.2"])
-    ax_c2.tick_params(axis="x", labelsize=7.0)
-    ax_c2.set_xlabel("PD coop. Δ (On−Off)", fontsize=7.0, labelpad=2.2)
-    ax_c2.text(
-        0.04, 0.95, "All n.s.", transform=ax_c2.transAxes,
-        ha="left", va="top", fontsize=6.4, fontweight="bold", color=B_MUTED,
-        bbox={"facecolor": "#FFFFFF", "edgecolor": INK, "boxstyle": "square,pad=0.18", "lw": 0.7},
-    )
-    _badge(ax_c1, "C", " Reasoning raises energy, not cooperation", pad=5.2, y_b=1.05)
-
-    fig.align_ylabels([ax_a, ax_b, ax_c1])
-    leg_top = [
-        Line2D([0], [0], marker="o", color=B_QWEN, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.2, lw=1.4, label="Qwen3.5"),
-        Line2D([0], [0], marker="s", color=B_GEMMA, markeredgecolor=INK, markeredgewidth=0.75, markersize=4.2, lw=1.4, label="Gemma 4"),
-        Patch(facecolor=B_SIG, edgecolor=INK, lw=0.75, label="Anomaly"),
-        Patch(facecolor="#CBD5E1", edgecolor=INK, lw=0.75, label="Prompt"),
-        Line2D([0], [0], marker="o", color=B_MUTED, markerfacecolor="white", markeredgecolor=B_MUTED, markeredgewidth=1.0, markersize=3.9, lw=0, label="n.s."),
-    ]
-    fig.legend(
-        handles=leg_top, loc="outside upper center", ncol=5, frameon=True,
-        handlelength=0.9, handletextpad=0.25, columnspacing=0.48, borderpad=0.26,
-        fontsize=6.2,
-    )
-
-    apply_tactile_collage_finish(fig, add_outer_frame=False, bold_axes=True)
-    ax_c2.spines["left"].set_visible(False)
-    ax_c2.tick_params(axis="y", which="both", left=False, labelleft=False)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     fig.savefig(OUT_DIR / "fig_v2_heuristics.pdf")
     fig.savefig(OUT_DIR / "fig_v2_heuristics.png", dpi=600)
     plt.close(fig)
+    apply_acl_style()
 
 
 # ---------------------------------------------------------------------------
@@ -2088,25 +2092,19 @@ def make_fig_v2_ratios_simpson(
     ax_b = fig.add_subplot(gs[0, 1])
     ax_c = fig.add_subplot(gs[1, :])
 
-    def _hdr(ax, letter: str, title: str, fs_title: float = 7.5, pad: float = 4.5) -> None:
-        ax.set_title(f"     {title}", loc="left", fontsize=fs_title, fontweight="bold", color=INK, pad=pad)
-        ax.text(
-            0.0, 1.045, letter, transform=ax.transAxes,
-            fontsize=fs_title - 0.8, fontweight="bold", color="#FFFFFF", ha="left", va="bottom",
-            bbox={"facecolor": INK, "edgecolor": INK, "boxstyle": "square,pad=0.14", "lw": 0.75},
-        )
+    def _hdr(ax, letter: str, title: str, fs_title: float = 7.4, pad: float = 4.0) -> None:
+        ax.set_title(f"({letter}) {title}", loc="left", fontsize=fs_title, fontweight="bold", color="#111827", pad=pad)
 
     # -----------------------------------------------------------------------
-    # [A] Top-left: Compact RQ1 Language slopegraph with shared y-axis
+    # (a) Top-left: Compact RQ1 Language slopegraph with shared y-axis
     # -----------------------------------------------------------------------
     sub_p = rq1[rq1["outcome"] == "Prompt tokens per request"].set_index("contrast").loc[LANG_ORDER]
     sub_e = rq1[rq1["outcome"] == "GPU energy"].set_index("contrast").loc[LANG_ORDER]
 
-    ax_a.set_facecolor(PANEL_BG)
-    ax_a.add_patch(Rectangle((0.0, 1.0), 1.0, 0.34, facecolor="#F5F5F5", edgecolor="#DCDCDC", lw=0.35, hatch="////", alpha=0.40, zorder=0.2))
-    ax_a.axhline(1.0, color=INK, lw=0.95, ls="--", zorder=1.0)
-    ax_a.plot([0.0, 0.0], [0.95, 1.34], color=INK, lw=1.0, zorder=1.5)
-    ax_a.plot([1.0, 1.0], [0.95, 1.34], color=INK, lw=1.0, zorder=1.5)
+    ax_a.set_facecolor("#FFFFFF")
+    ax_a.axhline(1.0, color="#111827", lw=0.85, ls="--", zorder=1.0)
+    ax_a.plot([0.0, 0.0], [0.95, 1.34], color="#111827", lw=0.90, zorder=1.5)
+    ax_a.plot([1.0, 1.0], [0.95, 1.34], color="#111827", lw=0.90, zorder=1.5)
 
     left_dy = {"nl": +0.012, "ar": +0.002, "fr": +0.003, "es": -0.022, "zh": +0.006}
     right_dy = {"zh": +0.016, "nl": +0.011, "fr": -0.010, "es": +0.000, "ar": -0.020}
@@ -2163,20 +2161,20 @@ def make_fig_v2_ratios_simpson(
     ax_a.spines["bottom"].set_visible(False)
     ax_a.tick_params(axis="x", length=0, pad=3)
     ax_a.tick_params(axis="y", labelsize=6.5, pad=2)
-    _hdr(ax_a, "A", "RQ1: Language", fs_title=7.5, pad=4.5)
+    _hdr(ax_a, "a", "RQ1: Language", fs_title=7.4, pad=4.0)
 
     # -----------------------------------------------------------------------
-    # [B] Top-right: Compact RQ2 Reasoning log-log elasticity map
+    # (b) Top-right: Compact RQ2 Reasoning log-log elasticity map
     # -----------------------------------------------------------------------
     sub_te = rq2[rq2["outcome"] == "GPU energy"].set_index("contrast").loc[MODELS]
     sub_tg = rq2[rq2["outcome"] == "Generated tokens"].set_index("contrast").loc[MODELS]
 
-    ax_b.set_facecolor(PANEL_BG)
+    ax_b.set_facecolor("#FFFFFF")
     diag_x = np.array([1.0, 6.8])
-    ax_b.fill_between(diag_x, diag_x, 6.8, facecolor="#F2F2F2", alpha=0.60, hatch="////", edgecolor="#CCCCCC", lw=0.35, zorder=0.3)
-    ax_b.plot([1.0, 6.8], [1.0, 6.8], color=INK, lw=0.95, ls="--", zorder=1.2)
+    ax_b.fill_between(diag_x, diag_x, 6.8, facecolor="#F8FAFC", edgecolor="none", zorder=0.3)
+    ax_b.plot([1.0, 6.8], [1.0, 6.8], color="#111827", lw=0.85, ls="--", zorder=1.2)
     ax_b.text(1.42, 3.65, "Power ↑", fontsize=6.2, fontweight="bold", color=B_MUTED, ha="center", va="center", path_effects=halo_sm, zorder=2.0)
-    ax_b.text(3.05, 3.55, "1:1", fontsize=6.5, fontweight="bold", color=INK, ha="center", va="center", rotation=41, path_effects=halo_sm, zorder=2.0)
+    ax_b.text(3.05, 3.55, "1:1", fontsize=6.5, fontweight="bold", color="#111827", ha="center", va="center", rotation=41, path_effects=halo_sm, zorder=2.0)
     ax_b.text(4.15, 1.18, "Sub-linear", fontsize=6.3, fontweight="bold", color=B_MUTED, ha="center", va="center", path_effects=halo_sm, zorder=2.0)
 
     for fam_models, fcol in ((MODELS[:3], B_QWEN), (MODELS[3:], B_GEMMA)):
@@ -2185,11 +2183,11 @@ def make_fig_v2_ratios_simpson(
         ax_b.plot(xs, ys, color=fcol, lw=1.05, ls=":", alpha=0.85, zorder=2.5)
 
     size_lbl = {
-        "qwen3.5-4b": "4B CC", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
+        "qwen3.5-4b": "4B", "qwen3.5-9b": "9B", "qwen3.5-27b": "27B",
         "gemma4-e4b": "E4B", "gemma4-12b": "12B", "gemma4-31b": "31B",
     }
     offsets = {
-        "qwen3.5-4b": (-9, -9), "qwen3.5-9b": (-8, +11), "qwen3.5-27b": (-11, +9),
+        "qwen3.5-4b": (-10, -8), "qwen3.5-9b": (-8, +11), "qwen3.5-27b": (-11, +9),
         "gemma4-e4b": (+12, -8), "gemma4-12b": (-3, +11), "gemma4-31b": (-10, -11),
     }
     sizes = {
@@ -2216,7 +2214,7 @@ def make_fig_v2_ratios_simpson(
     ax_b.tick_params(axis="both", labelsize=6.6, pad=2)
     ax_b.set_xlabel("Tokens (On/Off)", fontsize=7.0, fontweight="bold", labelpad=2.0)
     ax_b.set_ylabel("Energy (On/Off)", fontsize=7.0, fontweight="bold", labelpad=1.5)
-    _hdr(ax_b, "B", "RQ2: Reasoning", fs_title=7.5, pad=4.5)
+    _hdr(ax_b, "b", "RQ2: Reasoning", fs_title=7.4, pad=4.0)
 
     # -----------------------------------------------------------------------
     # [C] Bottom hero: Full-width RQ3 Simpson's paradox (n=211 PD episodes)
@@ -2284,27 +2282,34 @@ def make_fig_v2_ratios_simpson(
     ax_c.text(
         0.97, 0.96,
         f"Pooled: $\\rho = {row['spearman_pooled']:+.2f}$\nWithin: $\\rho = {row['spearman_within_cell_median']:+.3f}$",
-        transform=ax_c.transAxes, ha="right", va="top", fontsize=7.2, fontweight="bold", color=INK,
-        bbox={"facecolor": "#FFFFFF", "edgecolor": INK, "lw": 0.75, "boxstyle": "square,pad=0.18"},
+        transform=ax_c.transAxes, ha="right", va="top", fontsize=7.1, fontweight="bold", color="#111827",
+        bbox={"facecolor": "#FFFFFF", "edgecolor": "#CBD5E1", "lw": 0.65, "boxstyle": "square,pad=0.20"},
         zorder=6,
     )
-    _hdr(ax_c, "C", "RQ3: Energy vs. cooperation (Simpson's paradox)", fs_title=8.0, pad=5.5)
+    _hdr(ax_c, "c", "RQ3: Energy vs. cooperation (Simpson's paradox)", fs_title=7.8, pad=4.5)
 
     handles = [
-        Line2D([0], [0], color=B_QWEN, lw=1.5, marker="o", markerfacecolor=B_QWEN, markeredgecolor=INK, markersize=4.6, label="Qwen3.5"),
-        Line2D([0], [0], color=B_GEMMA, lw=1.5, marker="s", markerfacecolor=B_GEMMA, markeredgecolor=INK, markersize=4.4, label="Gemma 4"),
+        Line2D([0], [0], color=B_QWEN, lw=1.5, marker="o", markerfacecolor=B_QWEN, markeredgecolor="#111827", markersize=4.5, label="Qwen3.5"),
+        Line2D([0], [0], color=B_GEMMA, lw=1.5, marker="s", markerfacecolor=B_GEMMA, markeredgecolor="#111827", markersize=4.3, label="Gemma 4"),
         Line2D([0], [0], color=B_SIG, lw=1.8, ls="--", dashes=(3.0, 1.5), label="ZH* / Pooled"),
-        Line2D([0], [0], marker="s", linestyle="none", markerfacecolor="#FFFFFF", markeredgecolor=INK, markeredgewidth=1.05, markersize=4.3, label="Prompt (A)"),
-        Line2D([0], [0], marker="o", linestyle="none", markerfacecolor="#FFFFFF", markeredgecolor=INK, markeredgewidth=1.1, markersize=4.4, label="Off (C)"),
-        Line2D([0], [0], marker="o", linestyle="none", markerfacecolor=INK, markeredgecolor=INK, markersize=4.4, label="On (C)"),
+        Line2D([0], [0], marker="s", linestyle="none", markerfacecolor="#FFFFFF", markeredgecolor="#111827", markeredgewidth=0.95, markersize=4.2, label="Prompt (a)"),
+        Line2D([0], [0], marker="o", linestyle="none", markerfacecolor="#FFFFFF", markeredgecolor="#111827", markeredgewidth=1.0, markersize=4.3, label="Off (c)"),
+        Line2D([0], [0], marker="o", linestyle="none", markerfacecolor="#111827", markeredgecolor="#111827", markersize=4.3, label="On (c)"),
     ]
-    fig.legend(
+    leg = fig.legend(
         handles=handles, loc="outside upper center", ncol=3,
-        frameon=True, fancybox=False, facecolor="#FFFFFF", edgecolor=INK, framealpha=1.0,
-        handlelength=1.40, handletextpad=0.28, columnspacing=0.62, borderpad=0.22, fontsize=6.85,
+        frameon=True, fancybox=False, facecolor="#FFFFFF", edgecolor="#CBD5E1", framealpha=1.0,
+        handlelength=1.40, handletextpad=0.28, columnspacing=0.62, borderpad=0.22, fontsize=6.8,
     )
+    leg.get_frame().set_linewidth(0.65)
 
-    apply_tactile_collage_finish(fig, add_outer_frame=False, bold_axes=True)
+    for ax_i in (ax_a, ax_b, ax_c):
+        ax_i.spines["top"].set_visible(False)
+        ax_i.spines["right"].set_visible(False)
+        ax_i.spines["left"].set_linewidth(0.90)
+        ax_i.spines["bottom"].set_linewidth(0.90)
+        ax_i.spines["left"].set_color("#111827")
+        ax_i.spines["bottom"].set_color("#111827")
     ax_a.spines["bottom"].set_visible(False)
     ax_a.tick_params(axis="x", length=0)
     ax_a.yaxis.set_minor_locator(NullLocator())
@@ -3858,7 +3863,7 @@ def main() -> None:
     make_fig_intro()
     make_fig_v2_intro_problem(c, rq1, rq2, cells, rq3_as)
     make_fig_v2_simpson(c, rq3_as)
-    make_fig_v2_heuristics(rq1, rq2, rq3_th, cells)
+    make_fig_v2_heuristics(c, rq1, rq2, rq3_th, cells)
     make_fig_v2_intro_manim()
     make_fig_v2_related_work_bridge()
     make_fig_v2_problem_overview()
